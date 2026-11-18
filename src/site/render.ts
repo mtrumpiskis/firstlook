@@ -181,7 +181,6 @@ function summaryBox(s: JobSummaryContent): string {
   ${list('What you need', s.requirements)}
   ${list('Nice to have', s.niceToHave)}
   ${list('Benefits', s.benefits)}
-  <p class="summary-note">Written by AI from the employer's ad. Check the details there before applying.</p>
 </section>`;
 }
 
