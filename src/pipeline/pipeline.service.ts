@@ -9,7 +9,7 @@ import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
-import { diffJobs, mergeDuplicates, removalsLookSafe, type FetchedJob, type JobFields } from './diff.js';
+import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type FetchedJob, type JobFields } from './diff.js';
 import { fingerprint, regionFor } from './location.js';
 
 export interface SourceRunResult {
@@ -140,9 +140,11 @@ export class PipelineService {
     } catch (err) {
       result.error = err instanceof Error ? err.message : String(err);
       this.logger.warn(`${companyName} (${source.kind}/${source.key}) failed: ${result.error}`);
+      // If the database itself is the problem this fails too: the run must
+      // still move on to the next source.
       await this.db.getRepository(Source).update(source.id, {
         lastRunAt: now, lastError: result.error.slice(0, 500), consecutiveFailures: source.consecutiveFailures + 1,
-      });
+      }).catch((e: unknown) => this.logger.error(`Could not record the failure of ${companyName}: ${String(e)}`));
     }
     return result;
   }
@@ -160,7 +162,7 @@ export class PipelineService {
     const counts = { created: 0, changed: 0, reposted: 0, removed: 0 };
     const held = await tx.find(Job, { where: { sourceId: source.id } });
     const heldByExternal = new Map(held.map((h) => [h.externalId, h]));
-    const fetched: (FetchedJob & { raw: RawJob })[] = mergeDuplicates(raw.filter((r) => r.externalId && r.title && r.url && !isGenericPosting(r.title)))
+    const fetched: (FetchedJob & { raw: RawJob })[] = mergeDuplicates(raw.filter(isCollectable))
       .map((r) => {
         const fields = fieldsOf(r);
         // A level fixed by hand must not read as a change on every run.

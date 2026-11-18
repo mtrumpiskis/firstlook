@@ -1,5 +1,6 @@
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
-import { diffJobs, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
+import type { RawJob } from '../collect/types.js';
+import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
 import { fingerprint, regionFor } from './location.js';
 
 describe('classifyFamily', () => {
@@ -167,5 +168,25 @@ describe('isGenericPosting', () => {
     'Product Director - Mobile Application F/M',
   ])('keeps %s', (title) => {
     expect(isGenericPosting(title)).toBe(false);
+  });
+});
+
+describe('isCollectable', () => {
+  const raw = (over: Partial<RawJob> = {}): RawJob => ({ externalId: '1', title: 'CRM Manager', location: 'Malta', remote: false, department: '', url: 'https://jobs.example.com/1', postedAt: null, ...over });
+
+  it('keeps a normal job', () => {
+    expect(isCollectable(raw())).toBe(true);
+  });
+
+  it('drops items without an id or title, and talent pools', () => {
+    expect(isCollectable(raw({ externalId: '' }))).toBe(false);
+    expect(isCollectable(raw({ title: '' }))).toBe(false);
+    expect(isCollectable(raw({ title: 'Open Application' }))).toBe(false);
+  });
+
+  it('drops items whose link is not a web page', () => {
+    for (const url of ['', 'javascript:alert(1)', 'data:text/html,x', '/careers/1', undefined as unknown as string]) {
+      expect(isCollectable(raw({ url }))).toBe(false);
+    }
   });
 });

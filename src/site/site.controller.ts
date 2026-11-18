@@ -179,9 +179,10 @@ export class SiteController {
     const result = await this.jobs.search({ family: family?.value, regions: region ? [region.value] : undefined, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE });
     if (page > 1 && !result.jobs.length) return this.notFound(res, `${basePath}?page=${page}`);
     const counts = await this.site.facetCounts();
-    const top = await this.site.topCompanies({ family: family?.value, region: region?.value, hiddenFamilies: DEFAULT_HIDDEN_FAMILIES }, 5);
+    const hiringCompanies = await this.site.topCompanies({ family: family?.value, region: region?.value, hiddenFamilies: DEFAULT_HIDDEN_FAMILIES }, 1000);
+    const top = hiringCompanies.slice(0, 5);
+    const employers = hiringCompanies.length;
     const heading = landingHeading(family, region);
-    const employers = (await this.site.topCompanies({ family: family?.value, region: region?.value, hiddenFamilies: DEFAULT_HIDDEN_FAMILIES }, 1000)).length;
 
     const what = family ? `${family.label.toLowerCase()} jobs` : 'jobs';
     const where = region ? (region.value === 'Remote' ? ' you can do remotely' : ` ${regionPhrase(region)}`) : '';
