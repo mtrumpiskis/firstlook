@@ -229,10 +229,10 @@ $('signup-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('signup-error');
   err.hidden = true;
-  const body = { email: $('su-email').value.trim(), company: $('su-company').value.trim() };
+  const body = { email: $('su-email').value.trim() };
   try {
     const res = await fetch('/api/signups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid work email.' : 'Something went wrong. Please try again.');
+    if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid email address.' : 'Something went wrong. Please try again.');
     saveToken((await res.json()).token);
     closeDialog($('signup'));
     await refresh();
