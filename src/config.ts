@@ -1,0 +1,55 @@
+import { z } from 'zod';
+
+// Env vars arrive as strings. An empty string behaves like unset, so the
+// `cp .env.example .env` placeholders fall back to defaults instead of
+// coercing to 0 or failing a min-length check.
+const blankAsUnset = (value: unknown) =>
+  value === '' || value === undefined ? undefined : value;
+const bool = (fallback: boolean) =>
+  z.preprocess(
+    blankAsUnset,
+    z
+      .enum(['true', 'false', '1', '0'])
+      .default(fallback ? 'true' : 'false')
+      .transform((v) => v === 'true' || v === '1'),
+  );
+
+const port = z.coerce.number().int().min(0).max(65535);
+
+export const configSchema = z.object({
+  NODE_ENV: z.preprocess(blankAsUnset, z.enum(['development', 'production', 'test']).default('development')),
+  PORT: z.preprocess(blankAsUnset, port.default(3000)),
+  DB_HOST: z.string().min(1),
+  DB_PORT: z.preprocess(blankAsUnset, port),
+  DB_NAME: z.string().min(1),
+  DB_USERNAME: z.string().min(1),
+  DB_PASSWORD: z.string().min(1),
+  // Local dev follows the entities; production runs the committed migrations
+  // on boot instead (docker-compose.prod.yaml sets this to false).
+  DB_SYNCHRONIZE: bool(true),
+  COLLECT_CRON: z.preprocess(blankAsUnset, z.string().default('0 * * * *')),
+  COLLECT_ON_BOOT: bool(false),
+  PUBLIC_JOB_LIMIT: z.preprocess(
+    blankAsUnset,
+    z.coerce.number().int().min(1).max(100).default(10),
+  ),
+  ADMIN_MCP_KEY: z.preprocess(blankAsUnset, z.string().min(24).optional()),
+  USER_AGENT: z.preprocess(
+    blankAsUnset,
+    z.string().default('firstlook-collector/0.1 (+https://firstlook.jobs)'),
+  ),
+});
+
+export type AppConfig = z.infer<typeof configSchema>;
+
+/** Used by ConfigModule: aborts boot with a readable message on bad env. */
+export function validateConfig(env: Record<string, unknown>): AppConfig {
+  const parsed = configSchema.safeParse(env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i) => `${i.path.join('.')}: ${i.message}`)
+      .join('; ');
+    throw new Error(`Invalid configuration: ${issues}`);
+  }
+  return { ...env, ...parsed.data } as AppConfig;
+}

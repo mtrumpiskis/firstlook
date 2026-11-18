@@ -1,0 +1,268 @@
+// firstlook website: the public jobs grid. No framework, no build step.
+// Every value from the API is inserted with textContent, never innerHTML:
+// job titles come from third-party feeds.
+
+const TOKEN_KEY = 'firstlook.token';
+const LEVELS = ['Junior', 'Mid', 'Senior', 'Lead'];
+const STATUSES = ['New', 'Changed', 'Reposted'];
+const SINCE = [['today', 'Today'], ['7d', 'Last 7 days'], ['any', 'Any time']];
+
+const state = {
+  q: '',
+  family: 'All',
+  unseen: false,
+  levels: new Set(),
+  regions: new Set(),
+  statuses: new Set(),
+  since: 'any',
+  offset: 0,
+  summary: null,
+  last: null,
+  token: readToken(),
+};
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  for (const c of children) node.append(c);
+  return node;
+};
+
+function readToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+function saveToken(token) {
+  try { localStorage.setItem(TOKEN_KEY, token); } catch { /* private mode: token lives for this page only */ }
+  state.token = token;
+}
+
+async function api(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (state.token) headers['x-firstlook-token'] = state.token;
+  const res = await fetch(path, { ...options, headers });
+  if (!res.ok) throw new Error(`${res.status}`);
+  return res.json();
+}
+
+// ---------- summary, pills ----------
+
+async function loadSummary() {
+  state.summary = await api('/api/summary');
+  const s = state.summary;
+  $('sub').textContent = `${s.allIncludingHidden.toLocaleString('en-GB')} open roles at ${s.companies} iGaming companies, updated every hour.`;
+  renderPills();
+  renderFilterGroups();
+}
+
+function pill(label, pressed, onClick, extraClass = '', count) {
+  const b = el('button', { type: 'button', className: `pill ${extraClass}`.trim(), textContent: label });
+  b.setAttribute('aria-pressed', String(pressed));
+  if (count !== undefined) b.append(el('span', { className: 'n', textContent: String(count) }));
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderPills() {
+  const box = $('pills');
+  box.replaceChildren();
+  const s = state.summary;
+  // Only offer the LinkedIn filter once job-board checks have produced data.
+  if (s?.linkedinChecked) {
+    box.append(pill('Not on LinkedIn', state.unseen, () => { state.unseen = !state.unseen; refresh(); }, 'pill-signal'));
+  }
+  box.append(pill('All', state.family === 'All', () => setFamily('All'), '', s?.total));
+  for (const f of s?.families ?? []) {
+    if (f.name === 'Other') continue;
+    box.append(pill(f.name, state.family === f.name, () => setFamily(f.name), '', f.count));
+  }
+}
+
+function setFamily(name) {
+  state.family = name;
+  refresh();
+}
+
+// ---------- filters dialog ----------
+
+function renderFilterGroups() {
+  const regions = (state.summary?.regions ?? []).map((r) => r.name).filter((r) => r !== 'Other');
+  const groups = [
+    ['Level', LEVELS, state.levels],
+    ['Location', regions, state.regions],
+    ['Status', STATUSES, state.statuses],
+  ];
+  const box = $('filter-groups');
+  box.replaceChildren();
+  for (const [label, values, set] of groups) {
+    const options = el('div', { className: 'group-options' });
+    for (const v of values) {
+      options.append(pill(v, set.has(v), () => { set.has(v) ? set.delete(v) : set.add(v); refresh(); renderFilterGroups(); }));
+    }
+    box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: label }), options));
+  }
+  const since = el('div', { className: 'group-options' });
+  for (const [value, label] of SINCE) {
+    since.append(pill(label, state.since === value, () => { state.since = value; refresh(); renderFilterGroups(); }));
+  }
+  box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: 'First seen' }), since));
+  const active = state.levels.size + state.regions.size + state.statuses.size + (state.since !== 'any' ? 1 : 0);
+  document.querySelectorAll('[data-filter-count]').forEach((n) => { n.textContent = active ? String(active) : ''; });
+}
+
+// ---------- jobs ----------
+
+function query(offset) {
+  const p = new URLSearchParams();
+  if (state.q) p.set('q', state.q);
+  if (state.family !== 'All') p.set('family', state.family);
+  if (state.unseen) p.set('unseen', '1');
+  if (state.levels.size) p.set('levels', [...state.levels].join(','));
+  if (state.regions.size) p.set('regions', [...state.regions].join(','));
+  if (state.statuses.size) p.set('statuses', [...state.statuses].join(','));
+  if (state.since !== 'any') p.set('since', state.since);
+  if (offset) p.set('offset', String(offset));
+  return p.toString();
+}
+
+let requestId = 0;
+async function refresh() {
+  renderPills();
+  state.offset = 0;
+  const id = ++requestId;
+  const grid = $('grid');
+  if (!grid.children.length) grid.replaceChildren(...Array.from({ length: 8 }, () => el('div', { className: 'skeleton' })));
+  try {
+    const data = await api(`/api/jobs?${query(0)}`);
+    if (id !== requestId) return; // a newer search replaced this one
+    state.last = data;
+    grid.replaceChildren(...data.jobs.map(card));
+    renderFooter();
+  } catch {
+    if (id !== requestId) return;
+    grid.replaceChildren();
+    $('status-line').textContent = 'Could not load jobs. Check your connection and try again.';
+  }
+}
+
+async function loadMore() {
+  const data = state.last;
+  if (!data) return;
+  if (!data.signedIn) return openDialog('signup');
+  state.offset = data.offset + data.limit;
+  const next = await api(`/api/jobs?${query(state.offset)}`);
+  state.last = next;
+  $('grid').append(...next.jobs.map(card));
+  renderFooter();
+}
+
+function renderFooter() {
+  const d = state.last;
+  const shown = $('grid').children.length;
+  $('empty').hidden = d.matching !== 0;
+  $('status-line').textContent = d.matching ? `${d.matching.toLocaleString('en-GB')} jobs match` : '';
+  const more = d.locked || (d.signedIn && shown < d.matching);
+  $('more').hidden = !more;
+  $('more-text').textContent = `Showing ${shown} of ${d.matching.toLocaleString('en-GB')} jobs`;
+  $('more-btn').textContent = d.signedIn ? 'Load more jobs' : 'See all jobs';
+  document.querySelectorAll('[data-open="signup"]').forEach((b) => { b.hidden = d.signedIn; });
+}
+
+const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+function seenText(iso) {
+  const seen = new Date(iso);
+  const mins = Math.round((Date.now() - seen.getTime()) / 60000);
+  const time = seen.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Malta' });
+  if (mins < 60) return `first seen ${Math.max(1, mins)} min ago`;
+  const today = new Date().toLocaleDateString('en-GB', { timeZone: 'Europe/Malta' });
+  if (seen.toLocaleDateString('en-GB', { timeZone: 'Europe/Malta' }) === today) return `first seen today ${time}`;
+  const days = Math.round((Date.now() - seen.getTime()) / 86400000);
+  return days <= 1 ? 'first seen yesterday' : `first seen ${days} days ago`;
+}
+
+function card(job) {
+  const a = el('a', { className: 'card', href: job.url, target: '_blank', rel: 'noopener' });
+  const top = el('div', { className: 'card-top' }, el('div', { className: 'logo', textContent: initials(job.company), ariaHidden: 'true' }));
+  if (job.linkedin === 'not_yet') top.append(el('span', { className: 'tag tag-unseen', textContent: 'Not on LinkedIn' }));
+  else if (job.linkedin === 'seen') top.append(el('span', { className: 'tag tag-li', textContent: `LinkedIn +${job.linkedinLagDays}d` }));
+  else if (job.status !== 'Open') top.append(el('span', { className: `tag tag-${job.status.toLowerCase()}`, textContent: job.status }));
+  const where = [job.location || job.region, job.remote && !/remote/i.test(job.location) ? 'Remote' : '', job.level, job.family !== 'Other' ? job.family : ''].filter(Boolean).join(' · ');
+  a.append(
+    top,
+    el('div', {}, el('h3', { textContent: job.title }), el('div', { className: 'company', textContent: job.company })),
+    el('div', { className: 'meta', textContent: where }),
+    el('div', { className: 'seen', textContent: seenText(job.firstSeenAt) }),
+  );
+  return a;
+}
+
+// ---------- dialogs ----------
+
+let lastFocus = null;
+function openDialog(id) {
+  lastFocus = document.activeElement;
+  const overlay = $(id);
+  overlay.hidden = false;
+  overlay.querySelector('input, button:not(.close)')?.focus();
+  if (id === 'filters') $('show-btn').textContent = state.last ? `Show ${state.last.matching} jobs` : 'Show jobs';
+}
+function closeDialog(overlay) {
+  overlay.hidden = true;
+  lastFocus?.focus?.();
+}
+document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openDialog(b.dataset.open)));
+document.querySelectorAll('.overlay').forEach((o) => {
+  o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-close]')) closeDialog(o); });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  document.querySelectorAll('.overlay:not([hidden])').forEach(closeDialog);
+});
+
+$('clear-filters').addEventListener('click', () => {
+  state.levels.clear(); state.regions.clear(); state.statuses.clear(); state.since = 'any';
+  state.family = 'All'; state.unseen = false;
+  renderFilterGroups(); refresh();
+});
+
+$('signup-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('signup-error');
+  err.hidden = true;
+  const body = { email: $('su-email').value.trim(), company: $('su-company').value.trim() };
+  try {
+    const res = await fetch('/api/signups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid work email.' : 'Something went wrong. Please try again.');
+    saveToken((await res.json()).token);
+    closeDialog($('signup'));
+    await refresh();
+  } catch (error) {
+    err.textContent = error.message;
+    err.hidden = false;
+  }
+});
+
+$('more-btn').addEventListener('click', () => void loadMore());
+
+// ---------- search (two inputs, one state) ----------
+
+let debounce;
+for (const id of ['q', 'q2']) {
+  $(id).addEventListener('input', (e) => {
+    state.q = e.target.value.trim();
+    for (const other of ['q', 'q2']) if (other !== id) $(other).value = e.target.value;
+    clearTimeout(debounce);
+    debounce = setTimeout(refresh, 250);
+  });
+}
+$('search-form').addEventListener('submit', (e) => { e.preventDefault(); refresh(); });
+
+// ---------- compact bar ----------
+
+const hero = document.querySelector('.hero');
+new IntersectionObserver(([entry]) => { $('compact').hidden = entry.isIntersecting; }, { rootMargin: '-120px 0px 0px 0px' }).observe(hero);
+
+// ---------- boot ----------
+
+loadSummary().catch(() => {});
+refresh();

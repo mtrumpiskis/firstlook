@@ -1,0 +1,181 @@
+import { randomBytes } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Tool, type McpContext } from '@nestjs/mcp';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, IsNull } from 'typeorm';
+import { z } from 'zod';
+import { ADAPTER_KINDS } from '../collect/adapters/index.js';
+import { ApiKey, Company, Job, Signup, Source } from '../entities/index.js';
+import { FAMILIES, LEVELS } from '../pipeline/classify.js';
+import { PipelineService } from '../pipeline/pipeline.service.js';
+import { JobsService, sha256 } from '../jobs/jobs.service.js';
+import { WatchlistService } from '../watchlist/watchlist.service.js';
+import { requireAdmin, requireCaller } from './mcp-auth.js';
+
+/**
+ * Read-only tools for agencies (and admin): the same open jobs the website
+ * shows, without the 10-job limit.
+ */
+@Injectable()
+export class AgencyTools {
+  constructor(private readonly jobs: JobsService) {}
+
+  @Tool({
+    name: 'search_jobs',
+    description: 'Search open iGaming jobs, newest first. Filters combine with AND.',
+    inputSchema: z.object({
+      q: z.string().max(100).optional().describe('Words in the job title or company name'),
+      family: z.enum(FAMILIES).optional().describe('Role family'),
+      regions: z.array(z.string()).max(20).optional().describe('Regions such as Malta, Cyprus, Gibraltar, Isle of Man, Remote'),
+      levels: z.array(z.enum(LEVELS)).optional(),
+      since: z.enum(['today', '7d']).optional().describe('Only jobs first seen today (Malta time) or in the last 7 days'),
+      limit: z.number().int().min(1).max(100).default(25),
+      offset: z.number().int().min(0).default(0),
+    }),
+    annotations: { readOnlyHint: true },
+  })
+  async searchJobs(input: { q?: string; family?: string; regions?: string[]; levels?: string[]; since?: 'today' | '7d'; limit: number; offset: number }, ctx: McpContext) {
+    requireCaller(ctx);
+    return this.jobs.search({ ...input, offset: input.offset, limit: input.limit });
+  }
+
+  @Tool({
+    name: 'job_changes_since',
+    description: 'New, changed, reposted and removed jobs since a moment, newest first. Use it to answer "what is new since yesterday".',
+    inputSchema: z.object({
+      since: z.iso.datetime({ offset: true }).describe('ISO timestamp, e.g. 2026-11-17T07:30:00+01:00'),
+      limit: z.number().int().min(1).max(500).default(100),
+    }),
+    annotations: { readOnlyHint: true },
+  })
+  async changesSince(input: { since: string; limit: number }, ctx: McpContext) {
+    requireCaller(ctx);
+    return this.jobs.eventsSince(new Date(input.since), input.limit);
+  }
+}
+
+/** Admin-only tools: the watchlist, collection runs, fixes and keys. */
+@Injectable()
+export class AdminTools {
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly pipeline: PipelineService,
+    private readonly watchlist: WatchlistService,
+  ) {}
+
+  @Tool({
+    name: 'admin_source_health',
+    description: 'Every source with its company, last run, last success, job count, error and failure streak. Failing sources first.',
+    inputSchema: z.object({ onlyFailing: z.boolean().default(false) }),
+    annotations: { readOnlyHint: true },
+  })
+  async sourceHealth(input: { onlyFailing: boolean }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const rows = await this.db
+      .createQueryBuilder(Source, 's')
+      .innerJoin(Company, 'c', 'c.id = s.companyId')
+      .select(['s.id AS id', 'c.name AS company', 's.kind AS kind', 's.key AS key', 's.enabled AS enabled', 's.lastRunAt AS "lastRunAt"', 's.lastOkAt AS "lastOkAt"', 's.lastJobCount AS "lastJobCount"', 's.lastError AS "lastError"', 's.consecutiveFailures AS "consecutiveFailures"'])
+      .orderBy('s.consecutiveFailures', 'DESC')
+      .addOrderBy('c.name')
+      .getRawMany<{ consecutiveFailures: number }>();
+    return { running: this.pipeline.isRunning, sources: input.onlyFailing ? rows.filter((r) => r.consecutiveFailures > 0) : rows };
+  }
+
+  @Tool({
+    name: 'admin_run_collection',
+    description: 'Collect now: every enabled source, or one source by id. Waits for the run and returns per-source results. Reuses a run already in progress.',
+    inputSchema: z.object({ sourceId: z.uuid().optional() }),
+  })
+  async runCollection(input: { sourceId?: string }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const results = await this.pipeline.runAll(input.sourceId);
+    return { sources: results.length, ok: results.filter((r) => r.ok).length, results };
+  }
+
+  @Tool({
+    name: 'admin_add_source',
+    description: `Add an employer feed to the watchlist (creates the company if new). Kinds: ${ADAPTER_KINDS.join(', ')}. The key is the board slug from the feed URL. Run admin_run_collection with the returned sourceId to check it works.`,
+    inputSchema: z.object({
+      company: z.string().min(2).max(120),
+      kind: z.enum(ADAPTER_KINDS as [string, ...string[]]),
+      key: z.string().min(1).max(120),
+      segment: z.enum(['operator', 'supplier', 'platform', 'affiliate', 'payments', 'other']).default('other'),
+      hubs: z.array(z.string()).max(10).default([]),
+    }),
+  })
+  async addSource(input: { company: string; kind: string; key: string; segment: string; hubs: string[] }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const created = await this.watchlist.addSource(input);
+    const source = await this.db.getRepository(Source).findOneOrFail({ where: { kind: input.kind, key: input.key } });
+    return { created, sourceId: source.id };
+  }
+
+  @Tool({
+    name: 'admin_set_source_enabled',
+    description: 'Pause or resume collecting one source.',
+    inputSchema: z.object({ sourceId: z.uuid(), enabled: z.boolean() }),
+  })
+  async setSourceEnabled(input: { sourceId: string; enabled: boolean }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const res = await this.db.getRepository(Source).update(input.sourceId, { enabled: input.enabled });
+    if (!res.affected) throw new NotFoundException('No such source');
+    return { sourceId: input.sourceId, enabled: input.enabled };
+  }
+
+  @Tool({
+    name: 'admin_fix_job',
+    description: 'Fix a misclassified job (family, level, region) or hide it from the website. A fixed job keeps your values on later runs.',
+    inputSchema: z.object({
+      jobId: z.uuid(),
+      family: z.enum(FAMILIES).optional(),
+      level: z.enum(LEVELS).optional(),
+      region: z.string().max(40).optional(),
+      hidden: z.boolean().optional(),
+    }),
+  })
+  async fixJob(input: { jobId: string; family?: string; level?: string; region?: string; hidden?: boolean }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const { jobId, hidden, ...fields } = input;
+    const patch: Partial<Job> = { ...fields };
+    if (Object.keys(fields).length) patch.manualOverride = true;
+    if (hidden !== undefined) patch.hidden = hidden;
+    const res = await this.db.getRepository(Job).update(jobId, patch);
+    if (!res.affected) throw new NotFoundException('No such job');
+    return this.db.getRepository(Job).findOneByOrFail({ id: jobId });
+  }
+
+  @Tool({
+    name: 'admin_list_signups',
+    description: 'People who signed up on the website, newest first.',
+    inputSchema: z.object({ limit: z.number().int().min(1).max(500).default(100) }),
+    annotations: { readOnlyHint: true },
+  })
+  async listSignups(input: { limit: number }, ctx: McpContext) {
+    requireAdmin(ctx);
+    return this.db.getRepository(Signup).find({ order: { createdAt: 'DESC' }, take: input.limit, select: { email: true, company: true, createdAt: true, lastSeenAt: true } });
+  }
+
+  @Tool({
+    name: 'admin_create_agency_key',
+    description: 'Create an API key an agency uses for the read-only tools (search_jobs, job_changes_since). The key is shown once; only its hash is stored.',
+    inputSchema: z.object({ agencyName: z.string().min(2).max(120) }),
+  })
+  async createKey(input: { agencyName: string }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const key = `fl_${randomBytes(24).toString('base64url')}`;
+    const saved = await this.db.getRepository(ApiKey).save({ agencyName: input.agencyName, keyHash: sha256(key) });
+    return { keyId: saved.id, agencyName: input.agencyName, key };
+  }
+
+  @Tool({
+    name: 'admin_revoke_agency_key',
+    description: 'Revoke an agency API key by id. It stops working immediately.',
+    inputSchema: z.object({ keyId: z.uuid() }),
+  })
+  async revokeKey(input: { keyId: string }, ctx: McpContext) {
+    requireAdmin(ctx);
+    const res = await this.db.getRepository(ApiKey).update({ id: input.keyId, revokedAt: IsNull() }, { revokedAt: new Date() });
+    if (!res.affected) throw new NotFoundException('No active key with that id');
+    return { keyId: input.keyId, revoked: true };
+  }
+}

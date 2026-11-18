@@ -1,0 +1,36 @@
+/** One job as an adapter reads it from a source, before classification. */
+export interface RawJob {
+  /** Stable id within the source (the feed's own id). */
+  externalId: string;
+  title: string;
+  /** Free-text location as published, e.g. "Sliema, Malta". */
+  location: string;
+  remote: boolean;
+  department: string;
+  url: string;
+  postedAt: Date | null;
+}
+
+export interface FetchResult {
+  /** The raw response body (or bodies, joined), kept as a snapshot. */
+  body: string;
+  jobs: RawJob[];
+}
+
+export type Fetcher = (url: string) => Promise<string>;
+
+export interface Adapter {
+  kind: string;
+  /** Reads every open job for a board key, following pagination. */
+  fetch(key: string, get: Fetcher): Promise<FetchResult>;
+}
+
+export function toDate(value: unknown): Date | null {
+  if (value === null || value === undefined || value === '') return null;
+  const d = new Date(value as string | number);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function clean(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}

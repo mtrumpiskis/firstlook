@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>firstlook · Every new iGaming job, the moment it appears</title>
+  <meta name="description" content="Open jobs at iGaming operators, suppliers and platforms in Malta, Cyprus, Gibraltar and beyond, collected every hour from the employers' own pages.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="hero" id="top">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="firstlook home">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>
+        <span>firstlook</span>
+      </a>
+      <nav class="nav">
+        <a class="nav-link" href="#about">About</a>
+        <a class="nav-link" href="#contact">Contact us</a>
+        <button type="button" class="btn btn-navy" data-open="signup" id="signup-btn">Sign up free</button>
+      </nav>
+    </div>
+    <div class="wrap hero-body">
+      <div class="hero-text">
+        <h1>Every new iGaming job, the moment it appears</h1>
+        <p class="sub" id="sub">iGaming companies, updated every hour.</p>
+      </div>
+      <form class="search" role="search" id="search-form">
+        <label class="sr-only" for="q">Search jobs or companies</label>
+        <input id="q" type="search" placeholder="Search jobs or companies" autocomplete="off">
+        <button type="button" class="btn btn-navy" data-open="filters">Filters<span class="badge-count" data-filter-count></span></button>
+      </form>
+    </div>
+  </header>
+
+  <div class="compact" id="compact" hidden>
+    <div class="wrap compact-row">
+      <a class="brand brand-small" href="#top" aria-label="Back to top">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>
+        <span class="wide-only">firstlook</span>
+      </a>
+      <label class="sr-only" for="q2">Search jobs</label>
+      <input id="q2" type="search" placeholder="Search jobs" autocomplete="off">
+      <button type="button" class="btn btn-outline" data-open="filters">Filters<span class="badge-count" data-filter-count></span></button>
+      <button type="button" class="btn btn-navy" data-open="signup" data-signup-only>Sign up</button>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <div class="pills" id="pills" role="toolbar" aria-label="Filter by area"></div>
+    <p class="status-line" id="status-line" aria-live="polite"></p>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>No jobs match these filters. Try another area or clear the filters.</div>
+    <div class="more" id="more" hidden>
+      <span id="more-text"></span>
+      <button type="button" class="btn btn-navy btn-big" id="more-btn">Load more jobs</button>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <section id="about">
+        <h2>About</h2>
+        <p>firstlook reads the careers pages and hiring systems of iGaming employers every hour and lists every open role in one place, with the time we first saw it.</p>
+      </section>
+      <section id="contact">
+        <h2>Contact us</h2>
+        <p>Missing a company, or a job that looks wrong? Tell us and we'll fix it.</p>
+      </section>
+    </div>
+  </footer>
+
+  <div class="overlay" id="filters" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="filters-title">
+      <div class="dialog-head">
+        <h2 id="filters-title">More filters</h2>
+        <button type="button" class="close" data-close aria-label="Close filters">×</button>
+      </div>
+      <div id="filter-groups"></div>
+      <div class="dialog-foot">
+        <button type="button" class="link-btn" id="clear-filters">Clear all</button>
+        <button type="button" class="btn btn-orange" data-close id="show-btn">Show jobs</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="signup" hidden>
+    <form class="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby="signup-title" id="signup-form">
+      <div class="dialog-head">
+        <svg class="mark mark-lg" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>
+        <button type="button" class="close" data-close aria-label="Close">×</button>
+      </div>
+      <h2 id="signup-title">See every job</h2>
+      <p class="muted">Create a free account to browse every role, and get new ones in your inbox at 07:30.</p>
+      <label for="su-email">Work email</label>
+      <input id="su-email" name="email" type="email" required placeholder="you@agency.com" autocomplete="email">
+      <label for="su-company">Agency or company</label>
+      <input id="su-company" name="company" type="text" placeholder="e.g. Harbour Talent" autocomplete="organization">
+      <p class="form-error" id="signup-error" hidden></p>
+      <button type="submit" class="btn btn-orange btn-big">Create free account</button>
+      <span class="fine">Free during early access. No card needed.</span>
+    </form>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

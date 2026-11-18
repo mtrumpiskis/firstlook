@@ -1,0 +1,139 @@
+// All TypeORM entities. Relations are plain id columns joined explicitly in
+// queries: no relation decorators, which avoids ESM circular-import traps.
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+/** An iGaming employer on the watchlist. */
+@Entity('companies')
+export class Company {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ type: 'text' }) name: string;
+  @Index({ unique: true }) @Column({ type: 'text' }) slug: string;
+  /** operator | supplier | platform | affiliate | payments | other */
+  @Column({ type: 'text', default: 'other' }) segment: string;
+  @Column({ type: 'text', array: true, default: '{}' }) hubs: string[];
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+}
+
+/** One place a company publishes jobs: a hiring-software feed or a page. */
+@Entity('sources')
+@Index(['kind', 'key'], { unique: true })
+export class Source {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Index() @Column({ type: 'uuid' }) companyId: string;
+  /** Adapter name: greenhouse, lever, ashby, smartrecruiters, ... */
+  @Column({ type: 'text' }) kind: string;
+  /** The board slug or id the adapter needs. */
+  @Column({ type: 'text' }) key: string;
+  @Column({ type: 'boolean', default: true }) enabled: boolean;
+  @Column({ type: 'timestamptz', nullable: true }) lastRunAt: Date | null;
+  @Column({ type: 'timestamptz', nullable: true }) lastOkAt: Date | null;
+  @Column({ type: 'int', nullable: true }) lastJobCount: number | null;
+  @Column({ type: 'text', nullable: true }) lastError: string | null;
+  @Column({ type: 'int', default: 0 }) consecutiveFailures: number;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+}
+
+/**
+ * A raw response, gzipped. Stored only when its content hash differs from
+ * the source's previous snapshot, so the table is the full history of
+ * distinct states without hourly duplicates. Never edited or deleted.
+ */
+@Entity('snapshots')
+export class Snapshot {
+  @PrimaryGeneratedColumn('increment', { type: 'bigint' }) id: string;
+  @Index() @Column({ type: 'uuid' }) sourceId: string;
+  @Column({ type: 'timestamptz' }) fetchedAt: Date;
+  @Column({ type: 'text' }) contentHash: string;
+  @Column({ type: 'bytea' }) body: Buffer;
+  @Column({ type: 'int' }) jobCount: number;
+}
+
+@Entity('jobs')
+@Index(['sourceId', 'externalId'], { unique: true })
+export class Job {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Index() @Column({ type: 'uuid' }) companyId: string;
+  @Column({ type: 'uuid' }) sourceId: string;
+  @Column({ type: 'text' }) externalId: string;
+  @Column({ type: 'text' }) title: string;
+  @Column({ type: 'text', default: '' }) location: string;
+  @Index() @Column({ type: 'text', default: 'Other' }) region: string;
+  @Column({ type: 'boolean', default: false }) remote: boolean;
+  @Column({ type: 'text', default: '' }) department: string;
+  @Index() @Column({ type: 'text', default: 'Other' }) family: string;
+  @Column({ type: 'text', default: 'Mid' }) level: string;
+  @Column({ type: 'text' }) url: string;
+  @Column({ type: 'timestamptz', nullable: true }) postedAt: Date | null;
+  @Index() @Column({ type: 'timestamptz' }) firstSeenAt: Date;
+  @Column({ type: 'timestamptz' }) lastSeenAt: Date;
+  @Index() @Column({ type: 'timestamptz', nullable: true }) removedAt: Date | null;
+  /** imported (first collection of a source) | created | changed | reposted | removed */
+  @Column({ type: 'text', default: 'created' }) lastEventType: string;
+  @Column({ type: 'timestamptz' }) lastEventAt: Date;
+  /** Normalised title + company + region, used to spot reposts. */
+  @Index() @Column({ type: 'text' }) fingerprint: string;
+  /** Set when a job-board check ran for this job; null = not checked yet. */
+  @Column({ type: 'timestamptz', nullable: true }) linkedinCheckedAt: Date | null;
+  @Column({ type: 'timestamptz', nullable: true }) linkedinSeenAt: Date | null;
+  /** Dropped by an admin: never served. */
+  @Column({ type: 'boolean', default: false }) hidden: boolean;
+  /** An admin fixed family/level/region by hand: the classifier leaves them. */
+  @Column({ type: 'boolean', default: false }) manualOverride: boolean;
+}
+
+/** Every distinct set of fields a job has had. */
+@Entity('job_versions')
+export class JobVersion {
+  @PrimaryGeneratedColumn('increment', { type: 'bigint' }) id: string;
+  @Index() @Column({ type: 'uuid' }) jobId: string;
+  @Column({ type: 'timestamptz' }) seenAt: Date;
+  @Column({ type: 'jsonb' }) fields: Record<string, unknown>;
+}
+
+/** imported | created | changed | reposted | removed, with what changed. */
+@Entity('job_events')
+export class JobEvent {
+  @PrimaryGeneratedColumn('increment', { type: 'bigint' }) id: string;
+  @Index() @Column({ type: 'uuid' }) jobId: string;
+  @Column({ type: 'text' }) type: string;
+  @Index() @Column({ type: 'timestamptz' }) at: Date;
+  @Column({ type: 'jsonb', nullable: true }) changes: Record<string, unknown> | null;
+}
+
+/** A visitor who signed up to see every job. Only the token's hash is kept. */
+@Entity('signups')
+export class Signup {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Index({ unique: true }) @Column({ type: 'text' }) email: string;
+  @Column({ type: 'text', default: '' }) company: string;
+  @Index() @Column({ type: 'text' }) tokenHash: string;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @Column({ type: 'timestamptz', nullable: true }) lastSeenAt: Date | null;
+}
+
+/** Per-agency key for the read-only agency MCP tools. Hash only. */
+@Entity('api_keys')
+export class ApiKey {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ type: 'text' }) agencyName: string;
+  @Index({ unique: true }) @Column({ type: 'text' }) keyHash: string;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @Column({ type: 'timestamptz', nullable: true }) revokedAt: Date | null;
+}
+
+export const ENTITIES = [
+  Company,
+  Source,
+  Snapshot,
+  Job,
+  JobVersion,
+  JobEvent,
+  Signup,
+  ApiKey,
+];
