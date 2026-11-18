@@ -38,6 +38,9 @@ export const configSchema = z.object({
     blankAsUnset,
     z.string().default('firstlook-collector/0.1 (+https://firstlook.jobs)'),
   ),
+  // Egress proxy for sources that block by IP (adapters with proxied: true).
+  // Prod: socks5h://warp:1080, the WARP sidecar. Unset: everything goes direct.
+  SCRAPER_PROXY_URL: z.preprocess(blankAsUnset, z.string().regex(/^(socks5h?|https?):\/\//).optional()),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
