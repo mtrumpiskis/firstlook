@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
+import { jobPath } from '../site/seo.js';
 import { displayStatus, historyEntry, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
 
 export interface JobQuery {
@@ -14,14 +15,19 @@ export interface JobQuery {
   since?: 'today' | '7d';
   unseen?: boolean;
   companyId?: string;
+  /** Include families left out of the default view (company pages show everything). */
+  allFamilies?: boolean;
   offset: number;
   limit: number;
 }
 
 export interface JobCard {
   id: string;
+  /** The job's own page on the site. */
+  path: string;
   title: string;
   company: string;
+  companySlug: string;
   /** Logo image URL, or null when the company has no domain (show initials). */
   logo: string | null;
   location: string;
@@ -41,6 +47,9 @@ export interface JobDetail extends JobCard {
   postedAt: string | null;
   lastSeenAt: string;
   closed: boolean;
+  removedAt: string | null;
+  externalId: string;
+  companyDomain: string | null;
   history: HistoryEntry[];
 }
 
@@ -71,7 +80,7 @@ export class JobsService {
     if (query.family && query.family !== 'All') qb.andWhere('j.family = :family', { family: query.family });
     // Betting-shop and venue roles outnumber everything else at some operators;
     // they stay one pill away instead of filling the default view.
-    else if (!query.q) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES });
+    else if (!query.q && !query.allFamilies) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES });
     if (query.levels?.length) qb.andWhere('j.level IN (:...levels)', { levels: query.levels });
     if (query.regions?.length) qb.andWhere('j.region IN (:...regions)', { regions: query.regions });
     if (query.companyId) qb.andWhere('j.companyId = :companyId', { companyId: query.companyId });
@@ -94,7 +103,7 @@ export class JobsService {
   private card(j: Job, c: CompanyRaw | undefined, now: Date): JobCard {
     const li = linkedinState(j.linkedinCheckedAt, j.linkedinSeenAt);
     return {
-      id: j.id, title: j.title, company: c?.c_name ?? '', logo: c?.c_domain ? `/api/logos/${c.c_slug}` : null, location: j.location, region: j.region, remote: j.remote,
+      id: j.id, path: jobPath({ id: j.id, title: j.title, company: c?.c_name ?? '' }), title: j.title, company: c?.c_name ?? '', companySlug: c?.c_slug ?? '', logo: c?.c_domain ? `/api/logos/${c.c_slug}` : null, location: j.location, region: j.region, remote: j.remote,
       family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: j.url,
       firstSeenAt: j.firstSeenAt.toISOString(), linkedin: li,
       linkedinLagDays: li === 'seen' && j.linkedinSeenAt ? Math.max(0, Math.round((j.linkedinSeenAt.getTime() - j.firstSeenAt.getTime()) / 86_400_000)) : null,
@@ -118,6 +127,9 @@ export class JobsService {
       postedAt: job.postedAt?.toISOString() ?? null,
       lastSeenAt: job.lastSeenAt.toISOString(),
       closed: job.removedAt !== null,
+      removedAt: job.removedAt?.toISOString() ?? null,
+      externalId: job.externalId,
+      companyDomain: (row.raw[0] as CompanyRaw | undefined)?.c_domain ?? null,
       history: events.map((e) => historyEntry(e.type, e.at, e.changes)),
     };
   }
