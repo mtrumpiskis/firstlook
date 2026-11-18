@@ -22,6 +22,8 @@ export interface JobCard {
   id: string;
   title: string;
   company: string;
+  /** Logo image URL, or null when the company has no domain (show initials). */
+  logo: string | null;
   location: string;
   region: string;
   remote: boolean;
@@ -45,6 +47,9 @@ export interface JobDetail extends JobCard {
 /** Families left out of the default "All" view (still reachable by pill or search). */
 export const DEFAULT_HIDDEN_FAMILIES = ['Retail'];
 
+/** The company columns selected next to a job (getRawAndEntities raw row). */
+interface CompanyRaw { c_name: string; c_slug: string; c_domain: string | null }
+
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 @Injectable()
@@ -56,7 +61,7 @@ export class JobsService {
     const qb = this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j', 'c.name'])
+      .select(['j', 'c.name', 'c.slug', 'c.domain'])
       .where('j.removedAt IS NULL AND j.hidden = false');
     if (query.q) {
       qb.andWhere(new Brackets((w) => {
@@ -82,14 +87,14 @@ export class JobsService {
     }
     const matching = await qb.getCount();
     const rows = await qb.orderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST').addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
-    const jobs = rows.entities.map((j, i) => this.card(j, rows.raw[i]?.c_name ?? '', now));
+    const jobs = rows.entities.map((j, i) => this.card(j, rows.raw[i], now));
     return { matching, jobs };
   }
 
-  private card(j: Job, company: string, now: Date): JobCard {
+  private card(j: Job, c: CompanyRaw | undefined, now: Date): JobCard {
     const li = linkedinState(j.linkedinCheckedAt, j.linkedinSeenAt);
     return {
-      id: j.id, title: j.title, company, location: j.location, region: j.region, remote: j.remote,
+      id: j.id, title: j.title, company: c?.c_name ?? '', logo: c?.c_domain ? `/api/logos/${c.c_slug}` : null, location: j.location, region: j.region, remote: j.remote,
       family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: j.url,
       firstSeenAt: j.firstSeenAt.toISOString(), linkedin: li,
       linkedinLagDays: li === 'seen' && j.linkedinSeenAt ? Math.max(0, Math.round((j.linkedinSeenAt.getTime() - j.firstSeenAt.getTime()) / 86_400_000)) : null,
@@ -101,14 +106,14 @@ export class JobsService {
     const row = await this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j', 'c.name'])
+      .select(['j', 'c.name', 'c.slug', 'c.domain'])
       .where('j.id = :id AND j.hidden = false', { id })
       .getRawAndEntities();
     const job = row.entities[0];
     if (!job) return null;
     const events = await this.db.getRepository(JobEvent).find({ where: { jobId: id }, order: { at: 'DESC', id: 'DESC' }, take: 20 });
     return {
-      ...this.card(job, row.raw[0]?.c_name ?? '', now),
+      ...this.card(job, row.raw[0], now),
       department: job.department,
       postedAt: job.postedAt?.toISOString() ?? null,
       lastSeenAt: job.lastSeenAt.toISOString(),
