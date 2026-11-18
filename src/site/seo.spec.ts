@@ -42,9 +42,9 @@ describe('slugs and paths', () => {
 });
 
 const posting = (over: Partial<PostingInput> = {}): PostingInput => ({
-  title: 'AML Analyst', company: 'Betsson', companyDomain: 'betssongroup.com', logoUrl: 'https://firstlook.jobs/api/logos/betsson',
+  title: 'AML Analyst', company: 'Betsson', companyDomain: 'betssongroup.com', logoUrl: 'https://firstlookroles.com/api/logos/betsson',
   externalId: 'R123', location: "St Julian's", region: 'Malta', remote: false, postedAt: new Date('2026-11-10T09:00:00Z'),
-  firstSeenAt: new Date('2026-11-10T10:00:00Z'), description: 'About the role\n\n- KYC\n- AML', url: 'https://firstlook.jobs/jobs/x', ...over,
+  firstSeenAt: new Date('2026-11-10T10:00:00Z'), description: 'About the role\n\n- KYC\n- AML', url: 'https://firstlookroles.com/jobs/x', ...over,
 });
 
 describe('jobPosting', () => {
@@ -114,7 +114,7 @@ describe('render', () => {
     expect(html).toContain('href="/igaming-jobs/malta" rel="prev"');
     expect(html).toContain('href="/igaming-jobs/malta?page=3" rel="next"');
     expect(html).toContain('Page 2 of 3');
-    expect(html).toContain('<link rel="canonical" href="https://firstlook.jobs/igaming-jobs/malta?page=2">');
+    expect(html).toContain('<link rel="canonical" href="https://firstlookroles.com/igaming-jobs/malta?page=2">');
   });
 });
 
@@ -132,8 +132,8 @@ describe('sitemapXml', () => {
       static: ['/'], landings: [{ path: '/igaming-jobs/malta', lastmod: new Date('2026-11-18T05:00:00Z') }], companies: [],
       jobs: [{ id: ID, title: 'AML Analyst', company: 'Betsson', lastEventAt: '2026-11-18T05:00:00Z' }],
     });
-    expect(xml).toContain('<loc>https://firstlook.jobs/</loc>');
-    expect(xml).toContain('<loc>https://firstlook.jobs/igaming-jobs/malta</loc><lastmod>2026-11-18T05:00:00.000Z</lastmod>');
-    expect(xml).toContain('<loc>https://firstlook.jobs/jobs/betsson-aml-analyst-3f2a9c1e</loc>');
+    expect(xml).toContain('<loc>https://firstlookroles.com/</loc>');
+    expect(xml).toContain('<loc>https://firstlookroles.com/igaming-jobs/malta</loc><lastmod>2026-11-18T05:00:00.000Z</lastmod>');
+    expect(xml).toContain('<loc>https://firstlookroles.com/jobs/betsson-aml-analyst-3f2a9c1e</loc>');
   });
 });

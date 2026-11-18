@@ -7,14 +7,14 @@
   <meta name="description" content="How firstlook collects iGaming jobs every hour from employers' own hiring systems, and how to search them from an AI assistant through the firstlook MCP server.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://firstlook.jobs/about">
+  <link rel="canonical" href="https://firstlookroles.com/about">
   <meta name="theme-color" content="#0F1F3D">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="firstlook">
-  <meta property="og:url" content="https://firstlook.jobs/about">
+  <meta property="og:url" content="https://firstlookroles.com/about">
   <meta property="og:title" content="About firstlook · Where the jobs come from, and the MCP">
   <meta property="og:description" content="How firstlook collects iGaming jobs every hour from employers' own hiring systems, and how to search them from an AI assistant through the firstlook MCP server.">
-  <meta property="og:image" content="https://firstlook.jobs/og.png">
+  <meta property="og:image" content="https://firstlookroles.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="firstlook: every new iGaming job, the moment it appears.">
@@ -120,11 +120,11 @@
       <p>The server lives at one address and uses Streamable HTTP. Every request carries your key as a bearer token.</p>
       <div class="code-block">
         <span class="code-label">Endpoint</span>
-        <code>https://firstlook.jobs/mcp</code>
+        <code>https://firstlookroles.com/mcp</code>
       </div>
       <div class="code-block">
         <span class="code-label">Claude Code</span>
-        <code>claude mcp add --transport http firstlook https://firstlook.jobs/mcp --header "Authorization: Bearer YOUR_KEY"</code>
+        <code>claude mcp add --transport http firstlook https://firstlookroles.com/mcp --header "Authorization: Bearer YOUR_KEY"</code>
       </div>
       <div class="code-block">
         <span class="code-label">Other clients (JSON config)</span>
@@ -132,7 +132,7 @@
   "mcpServers": {
     "firstlook": {
       "type": "http",
-      "url": "https://firstlook.jobs/mcp",
+      "url": "https://firstlookroles.com/mcp",
       "headers": { "Authorization": "Bearer YOUR_KEY" }
     }
   }
