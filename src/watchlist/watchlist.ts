@@ -79,23 +79,9 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'DraftKings', slug: 'draftkings', domain: 'draftkings.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'workday', key: 'draftkings.wd1/DraftKings' }] },
   { name: 'Fanatics Betting & Gaming', slug: 'fanatics-betting-gaming', domain: 'fanatics.com', segment: 'operator', hubs: ['North America', 'UK'], sources: [{ kind: 'greenhouse', key: 'fanaticsfbg' }] },
   { name: 'Easygo (Stake)', slug: 'easygo', domain: 'easygo.io', segment: 'operator', hubs: ['Australia', 'North America'], sources: [{ kind: 'greenhouse', key: 'easygo' }] },
-  { name: 'Jackpot.com', slug: 'jackpot-com', domain: 'jackpot.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'jackpot' }] },
   { name: 'VGW', slug: 'vgw', domain: 'vgw.co', segment: 'operator', hubs: ['UK', 'Australia'], sources: [{ kind: 'greenhouse', key: 'vgw' }] },
-  { name: 'BetWarrior', slug: 'betwarrior', domain: 'betwarrior.bet', segment: 'operator', hubs: ['Argentina'], sources: [{ kind: 'bamboohr', key: 'betwarrior' }] },
   { name: 'FanDuel', slug: 'fanduel', domain: 'fanduel.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'fanduel' }] },
-  { name: 'Penn Interactive (ESPN BET)', slug: 'penn-interactive', domain: 'pennentertainment.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'penninteractive' }] },
   { name: 'Hard Rock Digital', slug: 'hard-rock-digital', domain: 'hardrock.bet', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'recruitee', key: 'hardrockdigital' }] },
-  { name: 'PrizePicks', slug: 'prizepicks', domain: 'prizepicks.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'prizepicks' }] },
-  { name: 'Underdog', slug: 'underdog', domain: 'underdogfantasy.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'underdog' }] },
-  { name: 'Betr', slug: 'betr', domain: 'betr.app', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'lever', key: 'betr' }] },
-  { name: 'Sleeper', slug: 'sleeper', domain: 'sleeper.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'ashby', key: 'sleeper' }] },
-  { name: 'ProphetX', slug: 'prophetx', domain: 'prophetx.co', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'pinpoint', key: 'prophetexchange' }] },
-  { name: 'Novig', slug: 'novig', domain: 'novig.us', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'ashby', key: 'novig' }] },
-  { name: 'Onyx Odds', slug: 'onyx-odds', domain: 'onyxodds.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'onyxodds' }] },
-  { name: 'Kalshi', slug: 'kalshi', domain: 'kalshi.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'ashby', key: 'kalshi' }] },
-  { name: 'Polymarket', slug: 'polymarket', domain: 'polymarket.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'ashby', key: 'polymarket' }] },
-  { name: 'Caliente', slug: 'caliente', domain: 'caliente.mx', segment: 'operator', hubs: ['Mexico'], sources: [{ kind: 'bamboohr', key: 'caliente' }] },
-  { name: 'Dabble', slug: 'dabble', domain: 'dabble.com.au', segment: 'operator', hubs: ['Australia', 'North America'], sources: [{ kind: 'teamtailor', key: 'dabble' }] },
   // Suppliers
   { name: 'Relax Gaming', slug: 'relax-gaming', domain: 'relax-gaming.com', segment: 'supplier', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'teamtailor', key: 'careers.relax-gaming.com' }] },
   { name: 'Hacksaw Gaming', slug: 'hacksaw-gaming', domain: 'hacksawgaming.com', segment: 'supplier', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'bamboohr', key: 'hacksawstudios' }, { kind: 'bamboohr', key: 'hacksawoperations' }] },
@@ -134,9 +120,31 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'MiFinity', slug: 'mifinity', domain: 'mifinity.com', segment: 'payments', hubs: ['Malta', 'Ireland'], sources: [{ kind: 'bamboohr', key: 'mifinity' }] },
   { name: 'CoinsPaid', slug: 'coinspaid', domain: 'coinspaid.com', segment: 'payments', hubs: ['Europe'], sources: [{ kind: 'lever', key: 'eu:coinspaid' }] },
   { name: 'Praxis Tech', slug: 'praxis-tech', domain: 'praxis.tech', segment: 'payments', hubs: ['Europe'], sources: [{ kind: 'bamboohr', key: 'praxistech' }] },
-  { name: 'GeoComply', slug: 'geocomply', domain: 'geocomply.com', segment: 'other', hubs: ['Canada'], sources: [{ kind: 'lever', key: 'geocomply-2' }] },
   { name: 'Signicat', slug: 'signicat', domain: 'signicat.com', segment: 'other', hubs: ['Norway'], sources: [{ kind: 'teamtailor', key: 'signicat' }] },
   { name: 'Sumsub', slug: 'sumsub', domain: 'sumsub.com', segment: 'other', hubs: ['Europe'], sources: [{ kind: 'teamtailor', key: 'sumsub' }] },
   { name: 'SEON', slug: 'seon', domain: 'seon.io', segment: 'other', hubs: ['Hungary'], sources: [{ kind: 'ashby', key: 'seon' }] },
   { name: 'Kindbridge', slug: 'kindbridge', domain: 'kindbridge.com', segment: 'other', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'kindbridgecorporation' }] },
+];
+
+/**
+ * Employers removed when the site became Europe-only (18 Nov 2026): every
+ * open role was in the Americas or Australia. Their sources are switched off
+ * on boot; their jobs stay in the archive.
+ */
+export const RETIRED_SLUGS: string[] = [
+  'penn-interactive',
+  'kalshi',
+  'novig',
+  'polymarket',
+  'prizepicks',
+  'onyx-odds',
+  'underdog',
+  'betr',
+  'prophetx',
+  'sleeper',
+  'jackpot-com',
+  'dabble',
+  'caliente',
+  'betwarrior',
+  'geocomply',
 ];

@@ -5,6 +5,7 @@ import { Brackets, DataSource } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
 import { displayStatus, historyEntry, httpUrl, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
+import { shownSql } from '../pipeline/location.js';
 
 export interface JobQuery {
   q?: string;
@@ -15,6 +16,8 @@ export interface JobQuery {
   since?: 'today' | '7d';
   unseen?: boolean;
   companyId?: string;
+  /** List this region's jobs first (the visitor's country). Ignored when regions are filtered. */
+  prefer?: string;
   /** Include families left out of the default view (company pages show everything). */
   allFamilies?: boolean;
   offset: number;
@@ -68,13 +71,13 @@ export const sha256 = (value: string) => createHash('sha256').update(value).dige
 export class JobsService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  /** Open, visible jobs matching the query, newest first. */
+  /** Open, visible jobs matching the query, newest first (the preferred region's first, if set). */
   async search(query: JobQuery, now = new Date()): Promise<{ matching: number; jobs: JobCard[] }> {
     const qb = this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j', 'c.name', 'c.slug', 'c.domain'])
-      .where('j.removedAt IS NULL AND j.hidden = false');
+      .where(`j.removedAt IS NULL AND ${shownSql()}`);
     if (query.q) {
       const q = `%${likeLiteral(query.q)}%`;
       qb.andWhere(new Brackets((w) => {
@@ -99,7 +102,8 @@ export class JobsService {
       });
     }
     const matching = await qb.getCount();
-    const rows = await qb.orderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST').addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
+    if (query.prefer && !query.regions?.length) qb.orderBy('CASE WHEN j.region = :prefer THEN 0 ELSE 1 END', 'ASC').setParameter('prefer', query.prefer);
+    const rows = await qb.addOrderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST').addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
     const jobs = rows.entities.map((j, i) => this.card(j, rows.raw[i], now));
     return { matching, jobs };
   }
@@ -120,7 +124,7 @@ export class JobsService {
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j', 'c.name', 'c.slug', 'c.domain'])
-      .where('j.id = :id AND j.hidden = false', { id })
+      .where(`j.id = :id AND ${shownSql()}`, { id })
       .getRawAndEntities();
     const job = row.entities[0];
     if (!job) return null;
@@ -140,7 +144,7 @@ export class JobsService {
 
   /** Counts for the pills and header: families and regions with open jobs. */
   async summary() {
-    const base = () => this.db.createQueryBuilder(Job, 'j').where('j.removedAt IS NULL AND j.hidden = false');
+    const base = () => this.db.createQueryBuilder(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql()}`);
     const families = await base().select('j.family', 'name').addSelect('COUNT(*)::int', 'count').groupBy('j.family').orderBy('count', 'DESC').getRawMany<{ name: string; count: number }>();
     const regions = await base().select('j.region', 'name').addSelect('COUNT(*)::int', 'count').groupBy('j.region').orderBy('count', 'DESC').getRawMany<{ name: string; count: number }>();
     const { companies } = (await base().select('COUNT(DISTINCT j.companyId)::int', 'companies').getRawOne<{ companies: number }>()) ?? { companies: 0 };
@@ -164,7 +168,7 @@ export class JobsService {
       .innerJoin(Job, 'j', 'j.id = e.jobId')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['e.type AS type', 'e.at AS at', 'e.changes AS changes', 'j.id AS "jobId"', 'j.title AS title', 'c.name AS company', 'j.region AS region', 'j.family AS family', 'j.level AS level', 'j.url AS url'])
-      .where('e.at > :since AND j.hidden = false', { since })
+      .where(`e.at > :since AND ${shownSql()}`, { since })
       .orderBy('e.at', 'DESC')
       .limit(limit)
       .getRawMany<{ url: string }>()
