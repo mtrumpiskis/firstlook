@@ -59,6 +59,9 @@ export const DEFAULT_HIDDEN_FAMILIES = ['Retail'];
 /** The company columns selected next to a job (getRawAndEntities raw row). */
 interface CompanyRaw { c_name: string; c_slug: string; c_domain: string | null }
 
+/** Search text as a LIKE literal: "100%" must not match everything. */
+export const likeLiteral = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 @Injectable()
@@ -73,8 +76,9 @@ export class JobsService {
       .select(['j', 'c.name', 'c.slug', 'c.domain'])
       .where('j.removedAt IS NULL AND j.hidden = false');
     if (query.q) {
+      const q = `%${likeLiteral(query.q)}%`;
       qb.andWhere(new Brackets((w) => {
-        w.where('j.title ILIKE :q', { q: `%${query.q}%` }).orWhere('c.name ILIKE :q', { q: `%${query.q}%` });
+        w.where('j.title ILIKE :q', { q }).orWhere('c.name ILIKE :q', { q });
       }));
     }
     if (query.family && query.family !== 'All') qb.andWhere('j.family = :family', { family: query.family });
@@ -171,20 +175,19 @@ export class JobsService {
   /** Registers (or re-registers) an email and returns a fresh access token. */
   async signUp(email: string, company: string): Promise<string> {
     const token = randomBytes(24).toString('base64url');
-    const repo = this.db.getRepository(Signup);
-    const normalised = email.trim().toLowerCase();
-    const existing = await repo.findOne({ where: { email: normalised } });
-    if (existing) await repo.update(existing.id, { tokenHash: sha256(token), company: company || existing.company });
-    else await repo.insert({ email: normalised, company, tokenHash: sha256(token) });
+    // One statement, so two sign-ups with the same email cannot race into a
+    // unique-key error. An empty company keeps the one already stored.
+    await this.db.query(
+      `INSERT INTO signups (email, company, "tokenHash") VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO UPDATE SET "tokenHash" = EXCLUDED."tokenHash", company = COALESCE(NULLIF(EXCLUDED.company, ''), signups.company)`,
+      [email.trim().toLowerCase(), company, sha256(token)],
+    );
     return token;
   }
 
   async isSignedIn(token: string | undefined): Promise<boolean> {
     if (!token || token.length < 16) return false;
-    const repo = this.db.getRepository(Signup);
-    const signup = await repo.findOne({ where: { tokenHash: sha256(token) }, select: { id: true } });
-    if (!signup) return false;
-    await repo.update(signup.id, { lastSeenAt: new Date() });
-    return true;
+    const res = await this.db.getRepository(Signup).update({ tokenHash: sha256(token) }, { lastSeenAt: new Date() });
+    return Boolean(res.affected);
   }
 }

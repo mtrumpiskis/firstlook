@@ -25,15 +25,44 @@ export function isPublicHttpUrl(raw: string): boolean {
   return !isIP(host) && host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.local') && !host.endsWith('.internal') && host.includes('.');
 }
 
-const fetchBytes: FetchBytes = async (url) => {
-  if (!isPublicHttpUrl(url)) return null;
-  const res = await fetch(url, { headers: { 'user-agent': USER_AGENT, accept: '*/*' }, signal: AbortSignal.timeout(10_000), redirect: 'follow' });
-  if (!res.ok || !isPublicHttpUrl(res.url || url)) { await res.body?.cancel(); return null; }
-  const length = Number(res.headers.get('content-length') ?? 0);
-  if (length > MAX_PAGE_BYTES) { await res.body?.cancel(); return null; }
-  const body = new Uint8Array(await res.arrayBuffer());
-  return body.length > MAX_PAGE_BYTES ? null : { contentType: res.headers.get('content-type'), body, url: res.url || url };
-};
+const MAX_REDIRECTS = 5;
+
+/** The body, or null once it passes `max` bytes (the rest is not downloaded). */
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  if (Number(res.headers.get('content-length') ?? 0) > max) { await res.body?.cancel(); return null; }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > max) return null; // leaving the loop cancels the stream
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * GET for third-party URLs. Redirects are followed by hand so every hop is
+ * checked before it is requested: a public page must not be able to send us
+ * to this machine or the LAN.
+ */
+export async function fetchPublicBytes(url: string, fetchImpl: typeof fetch = fetch): ReturnType<FetchBytes> {
+  const signal = AbortSignal.timeout(10_000);
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!isPublicHttpUrl(current)) return null;
+    const res = await fetchImpl(current, { headers: { 'user-agent': USER_AGENT, accept: '*/*' }, signal, redirect: 'manual' });
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (location) {
+      await res.body?.cancel();
+      try { current = new URL(location, current).href; } catch { return null; }
+      continue;
+    }
+    if (!res.ok) { await res.body?.cancel(); return null; }
+    const body = await readCapped(res, MAX_PAGE_BYTES);
+    return body && { contentType: res.headers.get('content-type'), body, url: current };
+  }
+  return null;
+}
 
 @Injectable()
 export class LogosService {
@@ -70,7 +99,7 @@ export class LogosService {
 
   private async lookUp(company: Company): Promise<CompanyLogo | null> {
     const domain = company.domain!;
-    const logo = await findLogo(domain, fetchBytes).catch((err: unknown) => {
+    const logo = await findLogo(domain, fetchPublicBytes).catch((err: unknown) => {
       this.logger.warn(`Logo lookup failed for ${domain}: ${String(err)}`);
       return null;
     });

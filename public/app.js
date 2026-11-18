@@ -147,11 +147,25 @@ async function refresh() {
   }
 }
 
+let loadingMore = false;
 async function loadMore() {
   const data = state.last;
   if (!data) return;
-  state.offset = data.offset + data.limit;
-  const next = await api(`/api/jobs?${query(state.offset)}`);
+  if (loadingMore) return; // a second tap would append the same page twice
+  loadingMore = true;
+  const id = requestId;
+  const offset = data.offset + data.limit;
+  let next;
+  try {
+    next = await api(`/api/jobs?${query(offset)}`);
+  } catch {
+    $('more-text').textContent = 'Could not load more jobs. Try again.';
+    return;
+  } finally {
+    loadingMore = false;
+  }
+  if (id !== requestId) return; // the search changed while this page loaded
+  state.offset = offset;
   state.last = next;
   $('grid').append(...next.jobs.map(card));
   renderFooter();
