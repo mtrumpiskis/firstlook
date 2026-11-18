@@ -129,6 +129,77 @@ export function parseWorkable(body: string, key: string): RawJob[] {
   });
 }
 
+export function parseBambooHr(body: string, key: string): RawJob[] {
+  const data = JSON.parse(body) as { result?: any[] };
+  return (data.result ?? []).map((j) => {
+    const loc = j.location ?? {};
+    const ats = j.atsLocation ?? {};
+    const location = place([loc.city ?? ats.city, loc.state ?? ats.state ?? ats.province, ats.country].filter(Boolean).join(', '));
+    return {
+      externalId: String(j.id),
+      title: clean(j.jobOpeningName),
+      location,
+      // locationType: 0 on site, 1 remote, 2 hybrid.
+      remote: j.isRemote === true || String(j.locationType) === '1',
+      department: clean(j.departmentLabel),
+      url: `https://${key}.bamboohr.com/careers/${j.id}`,
+      postedAt: null,
+    };
+  });
+}
+
+export function parsePinpoint(body: string): RawJob[] {
+  const data = JSON.parse(body) as { data?: any[] };
+  return (data.data ?? []).map((j) => {
+    const location = place([j.location?.city, j.location?.name].filter(Boolean).join(', '));
+    return {
+      externalId: String(j.id),
+      title: clean(j.title),
+      location,
+      remote: j.workplace_type === 'remote' || isRemote(location),
+      department: clean(j.job?.department?.name),
+      url: j.url,
+      postedAt: null,
+    };
+  });
+}
+
+export function parseBreezy(body: string): RawJob[] {
+  const data = JSON.parse(body) as any[];
+  if (!Array.isArray(data)) return [];
+  return data.map((j) => {
+    const locs: any[] = Array.isArray(j.locations) && j.locations.length ? j.locations : [j.location ?? {}];
+    const location = place(locs.map((l) => [l.city, l.country?.name].filter(Boolean).join(', ') || clean(l.name)).filter(Boolean).sort().join(' / '));
+    return {
+      externalId: String(j.id),
+      title: clean(j.name),
+      location,
+      // is_remote is also true for hybrid jobs; remote_details says which.
+      remote: j.location?.remote_details?.value === 'remote',
+      department: clean(j.department),
+      url: j.url,
+      postedAt: toDate(j.published_date),
+    };
+  });
+}
+
+/** Lever keys are the board slug, prefixed "eu:" for boards on Lever's EU cluster. */
+export function leverUrl(key: string): string {
+  const eu = key.startsWith('eu:');
+  return `https://api.${eu ? 'eu.' : ''}lever.co/v0/postings/${enc(eu ? key.slice(3) : key)}?mode=json`;
+}
+
+/**
+ * Teamtailor keys are the account subdomain ("kambi"), with a region when the
+ * account lives outside the EU cluster ("swishanalytics.na"), or the full
+ * host of a custom career domain ("careers.relax-gaming.com"), which serves
+ * the same jobs.rss.
+ */
+export function teamtailorHost(key: string): string {
+  if (!/^[a-z0-9.-]+$/i.test(key)) throw new Error(`Bad Teamtailor key "${key}"`);
+  return /^[a-z0-9-]+(\.na)?$/i.test(key) ? `${key}.teamtailor.com` : key;
+}
+
 const single = (kind: string, url: (key: string) => string, parse: (body: string, key: string) => RawJob[]): Adapter => ({
   kind,
   async fetch(key, get) {
@@ -139,11 +210,16 @@ const single = (kind: string, url: (key: string) => string, parse: (body: string
 
 export const ADAPTERS: Record<string, Adapter> = {
   greenhouse: single('greenhouse', (k) => `https://boards-api.greenhouse.io/v1/boards/${enc(k)}/jobs`, parseGreenhouse),
-  lever: single('lever', (k) => `https://api.lever.co/v0/postings/${enc(k)}?mode=json`, parseLever),
+  lever: single('lever', leverUrl, parseLever),
   ashby: single('ashby', (k) => `https://api.ashbyhq.com/posting-api/job-board/${enc(k)}`, parseAshby),
   recruitee: single('recruitee', (k) => `https://${enc(k)}.recruitee.com/api/offers/`, parseRecruitee),
   personio: single('personio', (k) => `https://${enc(k)}.jobs.personio.de/xml`, parsePersonio),
-  teamtailor: single('teamtailor', (k) => `https://${enc(k)}.teamtailor.com/jobs.rss`, parseTeamtailor),
+  teamtailor: single('teamtailor', (k) => `https://${teamtailorHost(k)}/jobs.rss`, parseTeamtailor),
+  bamboohr: single('bamboohr', (k) => `https://${enc(k)}.bamboohr.com/careers/list`, parseBambooHr),
+  // An unknown Pinpoint subdomain answers with Pinpoint's demo board, not a
+  // 404: check the company name on the first run.
+  breezy: single('breezy', (k) => `https://${enc(k)}.breezy.hr/json`, parseBreezy),
+  pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
   workable: single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable),
   smartrecruiters: {

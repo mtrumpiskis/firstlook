@@ -1,6 +1,10 @@
 import {
   ADAPTERS,
   parseAshby,
+  parseBambooHr,
+  parseBreezy,
+  leverUrl,
+  parsePinpoint,
   parseGreenhouse,
   parseLever,
   parsePersonio,
@@ -8,6 +12,7 @@ import {
   parseSmartRecruiters,
   parseTeamtailor,
   parseWorkable,
+  teamtailorHost,
 } from './index.js';
 
 // Fixtures are trimmed copies of real responses (18 Nov 2026).
@@ -78,6 +83,38 @@ describe('feed parsers', () => {
     const [j] = parseTeamtailor(rss);
     expect(j).toMatchObject({ externalId: '0ec36a81', title: 'Payment Integration Manager', location: 'Poznan, Poland / Belgrade, Serbia', remote: true, department: 'PSP' });
     expect(j.postedAt?.toISOString()).toBe('2026-11-17T15:48:58.000Z');
+  });
+
+  it('bamboohr', () => {
+    const jobs = parseBambooHr(JSON.stringify({ meta: { totalCount: 2 }, result: [
+      { id: '44', jobOpeningName: '2D Game Artist - Game Development', departmentLabel: 'Art', location: { city: 'Stockholm', state: 'Stockholm' }, atsLocation: { country: null, state: null, province: null, city: null }, isRemote: null, locationType: '0' },
+      { id: '45', jobOpeningName: 'Remote Role', departmentLabel: null, location: {}, atsLocation: { city: 'Valletta', country: 'Malta' }, isRemote: null, locationType: '1' },
+    ] }), 'hacksawstudios');
+    expect(jobs[0]).toMatchObject({ externalId: '44', location: 'Stockholm', remote: false, department: 'Art', url: 'https://hacksawstudios.bamboohr.com/careers/44' });
+    expect(jobs[1]).toMatchObject({ location: 'Valletta, Malta', remote: true, department: '' });
+  });
+
+  it('breezy: hybrid is not remote; several locations are joined', () => {
+    const [j] = parseBreezy(JSON.stringify([{ id: 'e78310f01f5e01', name: 'AI-Augmented Data Engineer F/M', url: 'https://betclic-group.breezy.hr/p/e78310f01f5e01', published_date: '2026-09-11T13:49:58.246Z', department: 'Technology', location: { city: 'Bordeaux', country: { name: 'France' }, is_remote: true, remote_details: { value: 'hybrid' } }, locations: [{ city: 'Bordeaux', country: { name: 'France' } }, { city: 'Porto', country: { name: 'Portugal' } }] }]));
+    expect(j).toMatchObject({ externalId: 'e78310f01f5e01', location: 'Bordeaux, France / Porto, Portugal', remote: false, department: 'Technology' });
+    expect(j.postedAt?.toISOString()).toBe('2026-09-11T13:49:58.246Z');
+  });
+
+  it('lever keys: US and EU cluster', () => {
+    expect(leverUrl('winamax')).toBe('https://api.lever.co/v0/postings/winamax?mode=json');
+    expect(leverUrl('eu:coinspaid')).toBe('https://api.eu.lever.co/v0/postings/coinspaid?mode=json');
+  });
+
+  it('pinpoint', () => {
+    const [j] = parsePinpoint(JSON.stringify({ data: [{ id: '534586', title: 'Senior DevOps Engineer', url: 'https://gig.pinpointhq.com/en/postings/f6d46c10', workplace_type: 'hybrid', job: { department: { name: 'Technology' } }, location: { city: 'St Julians', name: 'Malta' } }] }));
+    expect(j).toMatchObject({ externalId: '534586', title: 'Senior DevOps Engineer', location: 'St Julians, Malta', remote: false, department: 'Technology', url: 'https://gig.pinpointhq.com/en/postings/f6d46c10' });
+  });
+
+  it('teamtailor keys: subdomain, region, custom domain', () => {
+    expect(teamtailorHost('kambi')).toBe('kambi.teamtailor.com');
+    expect(teamtailorHost('swishanalytics.na')).toBe('swishanalytics.na.teamtailor.com');
+    expect(teamtailorHost('careers.relax-gaming.com')).toBe('careers.relax-gaming.com');
+    expect(() => teamtailorHost('evil.com/x?')).toThrow();
   });
 
   it('workable', () => {
