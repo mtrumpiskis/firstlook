@@ -1,5 +1,5 @@
 import { likeLiteral } from './jobs.service.js';
-import { displayStatus, historyEntry, linkedinState, list, maltaMidnight } from './jobs.logic.js';
+import { displayStatus, historyEntry, httpUrl, linkedinState, list, maltaMidnight } from './jobs.logic.js';
 
 describe('jobs logic', () => {
   const now = new Date('2026-11-18T10:00:00Z');
@@ -43,5 +43,13 @@ describe('likeLiteral', () => {
   it('escapes the LIKE wildcards and the escape character', () => {
     expect(likeLiteral('100% remote_first \\ ok')).toBe('100\\% remote\\_first \\\\ ok');
     expect(likeLiteral('CRM Manager')).toBe('CRM Manager');
+  });
+});
+
+describe('httpUrl', () => {
+  it('keeps web links and blanks everything else', () => {
+    expect(httpUrl('https://jobs.example.com/1')).toBe('https://jobs.example.com/1');
+    expect(httpUrl('HTTP://x.example.com')).toBe('HTTP://x.example.com');
+    for (const bad of ['javascript:alert(1)', ' javascript:alert(1)', 'data:text/html,x', '//evil.example.com', '', null, undefined]) expect(httpUrl(bad)).toBe('');
   });
 });

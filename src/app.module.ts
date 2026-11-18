@@ -1,8 +1,10 @@
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { validateConfig, type AppConfig } from './config.js';
 import { dataSourceOptions } from './database/options.js';
@@ -12,6 +14,7 @@ import { LogosModule } from './logos/logos.module.js';
 import { FirstlookMcpModule } from './mcp/firstlook-mcp.module.js';
 import { PipelineModule } from './pipeline/pipeline.module.js';
 import { SiteModule } from './site/site.module.js';
+import { clientKey, DEFAULT_LIMIT } from './throttle.js';
 
 @Module({
   imports: [
@@ -29,6 +32,8 @@ import { SiteModule } from './site/site.module.js';
         }),
     }),
     ScheduleModule.forRoot(),
+    // Per-visitor limits for every controller route (static files are not routes). See throttle.ts.
+    ThrottlerModule.forRoot({ throttlers: [{ name: 'default', ...DEFAULT_LIMIT }], getTracker: (req) => clientKey(req) }),
     // The public website: plain HTML/CSS/JS in public/, no build step.
     ServeStaticModule.forRoot({
       rootPath: join(import.meta.dirname, '..', 'public'),
@@ -44,5 +49,6 @@ import { SiteModule } from './site/site.module.js';
     SiteModule,
   ],
   controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

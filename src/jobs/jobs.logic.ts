@@ -33,6 +33,14 @@ export function maltaMidnight(now: Date): Date {
   return new Date(now.getTime() - sinceMidnightMs);
 }
 
+/**
+ * A feed's job URL when it is a web page, else ''. Ingestion already refuses
+ * anything else; this covers rows stored before it did.
+ */
+export function httpUrl(url: string | null | undefined): string {
+  return url && /^https?:\/\//i.test(url) ? url : '';
+}
+
 /** Splits "a,b,,c" query values into a clean list. */
 export function list(value: string | undefined): string[] {
   return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);

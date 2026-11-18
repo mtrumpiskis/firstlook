@@ -231,7 +231,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   const closed = job.closed
     ? `<p class="job-closed">This job closed${job.removedAt ? ` on ${e(dateText(new Date(job.removedAt)))}` : ''}: it is no longer on ${e(job.company)}'s site. Similar open jobs are below.</p>`
     : '';
-  const apply = job.closed ? '' : `<a class="btn btn-orange btn-big" href="${e(job.url)}" target="_blank" rel="noopener nofollow">View and apply on ${e(job.company)}'s site ↗</a>`;
+  const apply = job.closed || !job.url ? '' : `<a class="btn btn-orange btn-big" href="${e(job.url)}" target="_blank" rel="noopener nofollow">View and apply on ${e(job.company)}'s site ↗</a>`;
   const history = job.history.length
     ? `<section class="history-box"><h2>History</h2><ol class="history">${job.history.map((h) => `<li><time datetime="${e(h.at)}">${e(dateTimeText(new Date(h.at)))}</time><span>${e(HISTORY_TEXT[h.type] ?? h.type)}</span>${h.changes.map((c) => `<span class="meta">${e(c)}</span>`).join('')}</li>`).join('')}</ol></section>`
     : '';

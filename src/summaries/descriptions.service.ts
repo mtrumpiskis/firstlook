@@ -7,16 +7,29 @@ import type { Fetcher } from '../collect/types.js';
 import type { AppConfig } from '../config.js';
 import { Company, Job, JobDescription, JobSummary, Source } from '../entities/index.js';
 import { descriptionRequest, usableDescription, type JobRef } from './description.js';
+import { Limiter } from './limiter.js';
 
 /** A failed fetch is retried this many times in total, at most every RETRY_AFTER_MS. */
 const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 6 * 3_600_000;
 /** Workable rate-limits by IP (through the proxy too): keep its share of a run small. */
 const WORKABLE_PER_RUN = 25;
+/** Description fetches at once, the backfill and page views together. */
 const CONCURRENCY = 2;
+/** Fetches a page view may queue behind; past this a view does not start one (the backfill will). */
+const MAX_QUEUED = 20;
 
 export interface DescribedJob extends JobRef {
   id: string;
+}
+
+/** A visible job with what the summary and description requests need. */
+export interface JobRefRow extends DescribedJob {
+  title: string;
+  location: string;
+  company: string;
+  /** Removed from the employer's site. */
+  closed: boolean;
 }
 
 /**
@@ -32,6 +45,7 @@ export class DescriptionsService {
   private readonly proxiedGet: Fetcher;
   private readonly perRun: number;
   private readonly inflight = new Map<string, Promise<string | null>>();
+  private readonly limiter = new Limiter(CONCURRENCY, MAX_QUEUED);
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
@@ -54,13 +68,17 @@ export class DescriptionsService {
     return summary?.description ?? null;
   }
 
-  /** Stored text, or a fetch now if the job has none and is due a try. */
+  /**
+   * Stored text, or a fetch now if the job has none and is due a try. A page
+   * view's fetch is skipped (null, no attempt recorded) when too many are
+   * already queued.
+   */
   async forJob(job: DescribedJob): Promise<string | null> {
     const row = await this.db.getRepository(JobDescription).findOne({ where: { jobId: job.id } });
     const text = row?.description ?? (await this.fromSummary(job.id));
     if (text) return text;
     if (row && !due(row, new Date())) return null;
-    return this.fetch(job, row?.attempts ?? 0);
+    return this.fetch(job, row?.attempts ?? 0, true);
   }
 
   /** Fetches descriptions for open jobs that lack one. Returns how many were stored. */
@@ -92,21 +110,24 @@ export class DescriptionsService {
   }
 
   /** The job, with what the description request needs. Null when hidden or missing. */
-  async ref(jobId: string): Promise<(DescribedJob & { title: string; location: string; company: string }) | null> {
+  async ref(jobId: string): Promise<JobRefRow | null> {
     const row = await this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Source, 's', 's.id = j.sourceId')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'c.name AS company'])
+      .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'c.name AS company', 'j.removedAt IS NOT NULL AS closed'])
       .where('j.id = :jobId AND j.hidden = false', { jobId })
-      .getRawOne<DescribedJob & { title: string; location: string; company: string }>();
+      .getRawOne<JobRefRow>();
     return row ?? null;
   }
 
-  private fetch(job: DescribedJob, attempts: number): Promise<string | null> {
+  /** One fetch per job at a time, all of them through the shared limiter. */
+  private fetch(job: DescribedJob, attempts: number, fromView = false): Promise<string | null> {
     const running = this.inflight.get(job.id);
     if (running) return running;
-    const work = this.fetchNow(job, attempts).finally(() => this.inflight.delete(job.id));
+    const queued = this.limiter.run(() => this.fetchNow(job, attempts), { drop: fromView });
+    if (!queued) return Promise.resolve(null);
+    const work = queued.finally(() => this.inflight.delete(job.id));
     this.inflight.set(job.id, work);
     return work;
   }

@@ -76,3 +76,18 @@ describe('usableDescription', () => {
     expect(usableDescription('x'.repeat(50_000))?.length).toBe(40_000);
   });
 });
+
+describe('htmlToText on hostile input', () => {
+  it('drops scripts, comments and chrome but keeps the text around them', () => {
+    const html = '<head><title>x</title></head><header>Top</header><p>One</p><!-- note --><script>alert(1)</script><SCRIPT type="x">b</SCRIPT><p>Two</p><nav>menu</nav>';
+    expect(htmlToText(html)).toBe('Top\nOne\nTwo');
+  });
+
+  it('stays linear on pages full of unclosed openers and stray brackets', () => {
+    for (const html of ['<script'.repeat(200_000), '<!--'.repeat(300_000), '<'.repeat(1_000_000), '<li'.repeat(300_000), `${'<!--x-->'.repeat(100_000)}<script>`]) {
+      const started = performance.now();
+      htmlToText(html);
+      expect(performance.now() - started).toBeLessThan(1500);
+    }
+  });
+});
