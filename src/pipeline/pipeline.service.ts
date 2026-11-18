@@ -8,7 +8,7 @@ import { ADAPTERS } from '../collect/adapters/index.js';
 import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobVersion, Snapshot, Source } from '../entities/index.js';
-import { classifyFamily, classifyLevel } from './classify.js';
+import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import { diffJobs, mergeDuplicates, removalsLookSafe, type FetchedJob, type JobFields } from './diff.js';
 import { fingerprint, regionFor } from './location.js';
 
@@ -105,6 +105,16 @@ export class PipelineService {
       }
     }
     if (updated) this.logger.log(`Reclassified ${updated} jobs with the current rules`);
+
+    // Generic postings (talent pools, open applications) stored before the
+    // filter existed are closed quietly: no "removed" event, since the
+    // employer did not take anything down.
+    const open = await this.db.getRepository(Job).find({ where: { removedAt: IsNull() }, select: { id: true, title: true } });
+    const generic = open.filter((j) => isGenericPosting(j.title)).map((j) => j.id);
+    if (generic.length) {
+      await this.db.getRepository(Job).update({ id: In(generic) }, { removedAt: new Date() });
+      this.logger.log(`Closed ${generic.length} generic postings (talent pools, open applications)`);
+    }
     return updated;
   }
 
@@ -150,7 +160,7 @@ export class PipelineService {
     const counts = { created: 0, changed: 0, reposted: 0, removed: 0 };
     const held = await tx.find(Job, { where: { sourceId: source.id } });
     const heldByExternal = new Map(held.map((h) => [h.externalId, h]));
-    const fetched: (FetchedJob & { raw: RawJob })[] = mergeDuplicates(raw.filter((r) => r.externalId && r.title && r.url))
+    const fetched: (FetchedJob & { raw: RawJob })[] = mergeDuplicates(raw.filter((r) => r.externalId && r.title && r.url && !isGenericPosting(r.title)))
       .map((r) => {
         const fields = fieldsOf(r);
         // A level fixed by hand must not read as a change on every run.

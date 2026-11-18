@@ -61,3 +61,33 @@ export function classifyLevel(title: string): Level {
   for (const [level, re] of LEVEL_RULES) if (re.test(title)) return level;
   return 'Mid';
 }
+
+// Evergreen "send us your CV" postings: talent pools, open applications,
+// expressions of interest. They are not a role anyone is hiring for, so the
+// pipeline never stores them. Matched on the title only, and phrased tightly:
+// "HR Generalist", "Database Engineer" or "Application Security Analyst"
+// must stay.
+const GENERIC_POSTING = new RegExp(
+  [
+    String.raw`\b(open|general|spontaneous|unsolicited|speculative|initiative) (applications?|candidac(y|ies))\b`,
+    String.raw`\bopen candidac(y|ies)\b`,
+    String.raw`\bfuture (opportunit(y|ies)|roles?|vacanc(y|ies)|openings?)\b`,
+    String.raw`\btalent (pool|community|network|pipeline)\b`,
+    String.raw`\bexpress(ion)?s? (of|your) interest\b`,
+    String.raw`\bspeculative(ly)?\b`,
+    String.raw`\bregister with us\b`,
+    String.raw`\bsend us your (cv|resume|résumé|application)\b`,
+    String.raw`\bdon'?t see (a|the|your) (right )?(role|job|position)\b`,
+    String.raw`\binitiativbewerbung\b`,
+    String.raw`\bcandidature spontan[ée]e\b`,
+    String.raw`\bcandidatura espont[aá]nea\b`,
+    String.raw`\bcandidatura spontanea\b`,
+    String.raw`^join (us|our team)( \d{4})?!?$`,
+    String.raw`^open day\b`,
+  ].join('|'),
+  'i',
+);
+
+export function isGenericPosting(title: string): boolean {
+  return GENERIC_POSTING.test(title.replace(/[‘’]/g, "'").trim());
+}
