@@ -1,4 +1,4 @@
-import { displayStatus, linkedinState, list, maltaMidnight } from './jobs.logic.js';
+import { displayStatus, historyEntry, linkedinState, list, maltaMidnight } from './jobs.logic.js';
 
 describe('jobs logic', () => {
   const now = new Date('2026-11-18T10:00:00Z');
@@ -24,5 +24,16 @@ describe('jobs logic', () => {
   it('splits list params', () => {
     expect(list('Malta, Cyprus,,')).toEqual(['Malta', 'Cyprus']);
     expect(list(undefined)).toEqual([]);
+  });
+
+  it('turns change events into readable lines', () => {
+    const at = new Date('2026-11-18T09:00:00Z');
+    expect(historyEntry('changed', at, { title: ['Dev', 'Senior Dev'], remote: [false, true], department: ['', 'Tech'] })).toEqual({
+      at: '2026-11-18T09:00:00.000Z',
+      type: 'changed',
+      changes: ['Title: Dev → Senior Dev', 'Remote: no → yes', 'Department: (none) → Tech'],
+    });
+    expect(historyEntry('created', at, null).changes).toEqual([]);
+    expect(historyEntry('changed', at, { junk: 'x' }).changes).toEqual([]);
   });
 });

@@ -38,6 +38,7 @@
     "fast-xml-parser": "^5.12.1",
     "helmet": "^8.3.0",
     "impit": "0.14.2",
+    "openai": "^7.39.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

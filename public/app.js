@@ -185,6 +185,12 @@ function seenText(iso) {
 
 function card(job) {
   const a = el('a', { className: 'card', href: job.url, target: '_blank', rel: 'noopener' });
+  // Plain click opens the detail modal; cmd/ctrl/middle click still opens the employer page.
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    void openJob(job.id, job);
+  });
   const top = el('div', { className: 'card-top' }, el('div', { className: 'logo', textContent: initials(job.company), ariaHidden: 'true' }));
   if (job.linkedin === 'not_yet') top.append(el('span', { className: 'tag tag-unseen', textContent: 'Not on LinkedIn' }));
   else if (job.linkedin === 'seen') top.append(el('span', { className: 'tag tag-li', textContent: `LinkedIn +${job.linkedinLagDays}d` }));
@@ -199,6 +205,123 @@ function card(job) {
   return a;
 }
 
+// ---------- job detail ----------
+
+const dateText = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Malta' });
+const dateTimeText = (iso) => `${dateText(iso)}, ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Malta' })}`;
+
+const HISTORY_TEXT = {
+  imported: 'Already open when we started watching this employer',
+  created: 'Posted',
+  changed: 'Changed',
+  reposted: 'Posted again after being closed',
+  removed: "Closed on the employer's site",
+};
+
+function renderJob(job) {
+  $('job-logo').textContent = initials(job.company);
+  $('job-title').textContent = job.title;
+  $('job-company').textContent = job.company;
+  const tag = $('job-tag');
+  tag.hidden = !job.status || job.status === 'Open';
+  if (!tag.hidden) { tag.className = `tag tag-${job.status.toLowerCase()}`; tag.textContent = job.status; }
+  $('job-closed').hidden = !job.closed;
+  const apply = $('job-apply');
+  apply.href = job.url;
+  apply.textContent = job.closed ? 'Open employer page ↗' : 'View and apply ↗';
+
+  // A backfilled job's firstSeenAt is the employer's posting date, not when we saw it.
+  const imported = (job.history ?? []).some((h) => h.type === 'imported');
+  const facts = [
+    ['Location', job.location || job.region],
+    // "No" would contradict hybrid jobs: only say it when it is remote.
+    ['Remote', job.remote || /remote/i.test(job.location) ? 'Yes' : ''],
+    ['Level', job.level],
+    ['Area', job.family !== 'Other' ? job.family : ''],
+    ['Department', job.department],
+    ['Posted by employer', job.postedAt ? dateText(job.postedAt) : ''],
+    ['First seen', job.firstSeenAt && !imported && job.history ? dateTimeText(job.firstSeenAt) : ''],
+    ['Last checked', job.lastSeenAt ? dateTimeText(job.lastSeenAt) : ''],
+  ].filter(([, v]) => v);
+  $('job-facts').replaceChildren(...facts.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+
+  const history = job.history ?? [];
+  $('job-history-box').hidden = history.length === 0;
+  $('job-history').replaceChildren(...history.map((h) => el('li', {},
+    el('time', { dateTime: h.at, textContent: dateTimeText(h.at) }),
+    el('span', { textContent: HISTORY_TEXT[h.type] ?? h.type }),
+    ...h.changes.map((c) => el('span', { className: 'meta', textContent: c })),
+  )));
+  $('job-nudge').hidden = Boolean(state.last?.signedIn);
+}
+
+// ---------- AI summary ----------
+
+const UNAVAILABLE_TEXT = {
+  busy: 'Summaries are busy right now. Try again in a few minutes, or read the full ad on the employer\'s page.',
+  no_description: 'We couldn\'t read a description for this job. The full ad is on the employer\'s page.',
+  failed: 'We couldn\'t summarise this job just now. The full ad is on the employer\'s page.',
+};
+
+function summaryList(title, items) {
+  if (!items?.length) return null;
+  return el('div', {}, el('h3', { textContent: title }), el('ul', {}, ...items.map((t) => el('li', { textContent: t }))));
+}
+
+function renderSummary(result) {
+  const box = $('job-summary');
+  const body = $('job-summary-body');
+  const fine = $('job-fine');
+  fine.textContent = 'The full description is on the employer\'s page.';
+  if (result === 'loading') {
+    box.hidden = false;
+    body.replaceChildren(
+      el('div', { className: 'summary-loading' }, el('div', { className: 'summary-line' }), el('div', { className: 'summary-line' }), el('div', { className: 'summary-line' })),
+      el('p', { className: 'summary-note', textContent: 'Reading the employer\'s job ad…' }),
+    );
+    return;
+  }
+  if (!result || (result.status === 'unavailable' && result.reason === 'disabled')) { box.hidden = true; return; }
+  box.hidden = false;
+  if (result.status !== 'ready') {
+    body.replaceChildren(el('p', { className: 'summary-note', textContent: UNAVAILABLE_TEXT[result.reason] ?? UNAVAILABLE_TEXT.failed }));
+    return;
+  }
+  const s = result.summary;
+  const chips = [s.salary, s.workArrangement, ...(s.languages ?? []).map((l) => `Speaks ${l}`)].filter(Boolean);
+  body.replaceChildren(...[
+    el('p', { className: 'summary-overview', textContent: s.overview }),
+    chips.length ? el('div', { className: 'summary-chips' }, ...chips.map((c) => el('span', { textContent: c }))) : null,
+    summaryList('What you\'ll do', s.responsibilities),
+    summaryList('What you need', s.requirements),
+    summaryList('Nice to have', s.niceToHave),
+    summaryList('Benefits', s.benefits),
+  ].filter(Boolean));
+  fine.textContent = 'Summary written by AI from the employer\'s ad. Check the details there before applying.';
+}
+
+let jobRequest = 0;
+async function openJob(id, preview) {
+  const req = ++jobRequest;
+  const current = () => req === jobRequest && !$('job').hidden;
+  if (preview) renderJob(preview);
+  renderSummary('loading');
+  if ($('job').hidden) openDialog('job');
+  try { history.replaceState(null, '', `#job=${id}`); } catch { /* ignore */ }
+  const path = `/api/jobs/${encodeURIComponent(id)}`;
+  api(`${path}/summary`)
+    .then((summary) => { if (current()) renderSummary(summary); })
+    .catch(() => { if (current()) renderSummary({ status: 'unavailable', reason: 'failed' }); });
+  try {
+    const detail = await api(path);
+    if (current()) renderJob(detail);
+  } catch {
+    if (!preview && req === jobRequest) closeDialog($('job'));
+  }
+}
+
+$('job-signup').addEventListener('click', () => { closeDialog($('job')); openDialog('signup'); });
+
 // ---------- dialogs ----------
 
 let lastFocus = null;
@@ -207,11 +330,14 @@ function openDialog(id) {
   const overlay = $(id);
   overlay.hidden = false;
   document.body.classList.add('dialog-open');
-  overlay.querySelector('input, button:not(.close)')?.focus();
+  (id === 'job' ? overlay.querySelector('.close') : overlay.querySelector('input, button:not(.close)'))?.focus();
   if (id === 'filters') $('show-btn').textContent = state.last ? `Show ${state.last.matching.toLocaleString('en-GB')} jobs` : 'Show jobs';
 }
 function closeDialog(overlay) {
   overlay.hidden = true;
+  if (overlay.id === 'job' && location.hash.startsWith('#job=')) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ }
+  }
   document.body.classList.remove('dialog-open');
   lastFocus?.focus?.();
 }
@@ -271,3 +397,6 @@ new IntersectionObserver(([entry]) => { $('compact').hidden = entry.isIntersecti
 
 loadSummary().catch(() => {});
 refresh();
+// Shared links: /#job=<id> opens that job's modal.
+const sharedJob = location.hash.match(/^#job=([0-9a-f-]{36})$/i)?.[1];
+if (sharedJob) void openJob(sharedJob);
