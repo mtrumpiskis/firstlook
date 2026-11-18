@@ -31,6 +31,8 @@ import { PipelineModule } from './pipeline/pipeline.module.js';
     ServeStaticModule.forRoot({
       rootPath: join(import.meta.dirname, '..', 'public'),
       exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}'],
+      // /about serves about.html.
+      serveStaticOptions: { extensions: ['html'] },
     }),
     PipelineModule,
     JobsModule,
