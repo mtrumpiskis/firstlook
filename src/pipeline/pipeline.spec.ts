@@ -1,7 +1,7 @@
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import type { RawJob } from '../collect/types.js';
 import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
-import { fingerprint, regionFor } from './location.js';
+import { fingerprint, isShownRegion, regionFor, regionForCountry, shownSql } from './location.js';
 
 describe('classifyFamily', () => {
   it.each([
@@ -67,9 +67,45 @@ describe('regionFor', () => {
     ['Sofia', false, 'Bulgaria'],
     ['Remote EU', false, 'Remote'],
     ['', true, 'Remote'],
-    ['Lima', false, 'Other'],
+    ['Lima', false, 'Latin America'],
+    ['Paddington Office', false, 'Other'],
+    ['Malmö', false, 'Sweden'],
+    ['Bogotá', false, 'Latin America'],
+    ['Tal-Pietà, Pieta', false, 'Malta'],
+    ["T'bilisi, Georgia", false, 'Georgia'],
+    ['Wien, Austria', false, 'Austria'],
+    ['Bordeaux, France', false, 'France'],
+    ['Strabane, Northern Ireland, United Kingdom', false, 'UK'],
+    ['Dublin, IE', false, 'Ireland'],
+    ['Melbourne, Victoria, Australia, Sydney, New South Wales, Australia', false, 'Asia-Pacific'],
+    ['Boston, MA', false, 'North America'],
+    ['Lansing, MI, US', false, 'North America'],
+    ['Remote - US', true, 'North America'],
+    ['Atlanta, GA preferred, Remote', true, 'North America'],
+    ['Noida, UP, IN', false, 'Asia-Pacific'],
+    ['Remote - European Region', true, 'Remote'],
+    ['Berlin, BE, Germany', false, 'Germany'],
+    ['Madrid, MD, Spain', false, 'Spain'],
+    // The first European place wins, even after a non-European one.
+    ['Tel Aviv-Yafo, Israel / Amsterdam, Netherlands / London, United Kingdom', false, 'Netherlands'],
+    ['San Francisco, CA - Remote / United Kingdom - Remote', true, 'UK'],
+    // "us" as an ordinary word is not the United States.
+    ['Join us in Sliema', false, 'Malta'],
   ])('%s -> %s', (location, remote, region) => {
     expect(regionFor(location, remote)).toBe(region);
+  });
+
+  it('maps a visitor country to a European region only', () => {
+    expect(regionForCountry('MT')).toBe('Malta');
+    expect(regionForCountry('gb')).toBe('UK');
+    expect(regionForCountry('US')).toBeNull();
+    expect(regionForCountry(undefined)).toBeNull();
+  });
+
+  it('shows Europe, Remote and Other; hides the rest', () => {
+    expect(['Malta', 'Remote', 'Other', 'France'].every(isShownRegion)).toBe(true);
+    expect(['North America', 'Latin America', 'Asia-Pacific', 'Africa', 'Middle East'].some(isShownRegion)).toBe(false);
+    expect(shownSql()).toContain("j.region NOT IN ('North America'");
   });
 
   it('fingerprints ignore case, accents and bracketed suffixes', () => {

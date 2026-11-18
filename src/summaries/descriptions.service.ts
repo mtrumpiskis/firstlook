@@ -8,6 +8,7 @@ import type { AppConfig } from '../config.js';
 import { Company, Job, JobDescription, JobSummary, Source } from '../entities/index.js';
 import { descriptionRequest, usableDescription, type JobRef } from './description.js';
 import { Limiter } from './limiter.js';
+import { shownSql } from '../pipeline/location.js';
 
 /** A failed fetch is retried this many times in total, at most every RETRY_AFTER_MS. */
 const MAX_ATTEMPTS = 3;
@@ -91,7 +92,7 @@ export class DescriptionsService {
       .leftJoin(JobDescription, 'd', 'd.jobId = j.id')
       .leftJoin(JobSummary, 'm', 'm.jobId = j.id')
       .select(['j.id AS id', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'd.attempts AS attempts'])
-      .where('j.removedAt IS NULL AND j.hidden = false AND m.jobId IS NULL')
+      .where(`j.removedAt IS NULL AND ${shownSql()} AND m.jobId IS NULL`)
       .andWhere('(d.jobId IS NULL OR (d.description IS NULL AND d.attempts < :max AND d.fetchedAt < :retryBefore))', { max: MAX_ATTEMPTS, retryBefore })
       .orderBy('j.firstSeenAt', 'DESC')
       .limit(limit * 3)
@@ -116,7 +117,7 @@ export class DescriptionsService {
       .innerJoin(Source, 's', 's.id = j.sourceId')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'c.name AS company', 'j.removedAt IS NOT NULL AS closed'])
-      .where('j.id = :jobId AND j.hidden = false', { jobId })
+      .where(`j.id = :jobId AND ${shownSql()}`, { jobId })
       .getRawOne<JobRefRow>();
     return row ?? null;
   }
