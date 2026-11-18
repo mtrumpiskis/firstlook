@@ -3,12 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { DescriptionsService } from '../summaries/descriptions.service.js';
+import { SummariesService } from '../summaries/summaries.service.js';
 import { WatchlistService } from '../watchlist/watchlist.service.js';
 import { PipelineService } from './pipeline.service.js';
 
 /**
  * Seeds the watchlist, then collects on COLLECT_CRON (hourly by default).
- * After each collection it fetches descriptions for new jobs (job pages).
+ * After each collection it fetches descriptions for new jobs, then AI
+ * summaries for those, so job pages have both.
  */
 @Injectable()
 export class CollectScheduler implements OnApplicationBootstrap {
@@ -18,6 +20,7 @@ export class CollectScheduler implements OnApplicationBootstrap {
     private readonly pipeline: PipelineService,
     private readonly watchlist: WatchlistService,
     private readonly descriptions: DescriptionsService,
+    private readonly summaries: SummariesService,
     private readonly registry: SchedulerRegistry,
     private readonly config: ConfigService,
   ) {}
@@ -42,6 +45,7 @@ export class CollectScheduler implements OnApplicationBootstrap {
       this.logger.log(`Collection started (${reason})`);
       await this.pipeline.runAll();
       await this.descriptions.backfill();
+      await this.summaries.backfill();
     } catch (err) {
       this.logger.error(`Collection crashed: ${err instanceof Error ? err.stack : String(err)}`);
     }
