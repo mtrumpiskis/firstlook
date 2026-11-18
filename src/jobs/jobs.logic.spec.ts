@@ -1,0 +1,28 @@
+import { displayStatus, linkedinState, list, maltaMidnight } from './jobs.logic.js';
+
+describe('jobs logic', () => {
+  const now = new Date('2026-11-18T10:00:00Z');
+
+  it('shows the last event only while it is recent', () => {
+    expect(displayStatus('created', new Date('2026-11-18T05:00:00Z'), now)).toBe('New');
+    expect(displayStatus('reposted', new Date('2026-11-10T05:00:00Z'), now)).toBe('Reposted');
+    expect(displayStatus('changed', new Date('2026-11-01T05:00:00Z'), now)).toBe('Open');
+  });
+
+  it('claims "not on LinkedIn" only after a check', () => {
+    expect(linkedinState(null, null)).toBe('unknown');
+    expect(linkedinState(now, null)).toBe('not_yet');
+    expect(linkedinState(now, now)).toBe('seen');
+  });
+
+  it('finds Malta midnight in winter and summer time', () => {
+    expect(maltaMidnight(new Date('2026-11-18T10:00:00Z')).toISOString()).toBe('2026-11-17T23:00:00.000Z');
+    expect(maltaMidnight(new Date('2026-07-01T10:00:00Z')).toISOString()).toBe('2026-06-30T22:00:00.000Z');
+    expect(maltaMidnight(new Date('2026-11-17T23:30:00Z')).toISOString()).toBe('2026-11-17T23:00:00.000Z');
+  });
+
+  it('splits list params', () => {
+    expect(list('Malta, Cyprus,,')).toEqual(['Malta', 'Cyprus']);
+    expect(list(undefined)).toEqual([]);
+  });
+});

@@ -1,0 +1,51 @@
+# Local development: the app with hot reload plus Postgres.
+#   make dev        (or: docker compose -f docker-compose.local.yaml up)
+services:
+  app:
+    build:
+      context: .
+      target: builder
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      # Mount source for hot reload; public/ is served as-is, edits show on refresh.
+      - ./src:/app/src:delegated
+      - ./public:/app/public:delegated
+      - ./nest-cli.json:/app/nest-cli.json:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - ./tsconfig.build.json:/app/tsconfig.build.json:ro
+    command: ['npx', 'nest', 'start', '--watch']
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: firstlook
+      DB_USERNAME: firstlook
+      DB_PASSWORD: firstlook
+      DB_SYNCHRONIZE: 'true'
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    ports:
+      # 5434 on the host: BlueBahar's dev stack already holds 5433.
+      - '5434:5432'
+    environment:
+      POSTGRES_DB: firstlook
+      POSTGRES_USER: firstlook
+      POSTGRES_PASSWORD: firstlook
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U firstlook -d firstlook']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

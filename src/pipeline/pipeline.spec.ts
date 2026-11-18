@@ -1,0 +1,128 @@
+import { classifyFamily, classifyLevel } from './classify.js';
+import { diffJobs, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
+import { fingerprint, regionFor } from './location.js';
+
+describe('classifyFamily', () => {
+  it.each([
+    ['Head of Payments Operations', 'Payments'],
+    ['Payments Integration Engineer', 'Payments'],
+    ['Fraud Analyst', 'Payments'],
+    ['MLRO', 'Compliance'],
+    ['AML Analyst', 'Compliance'],
+    ['CRM Manager, Casino', 'CRM'],
+    ['VIP Account Manager', 'CRM'],
+    ['Odds Compiler', 'Trading'],
+    ['Senior Trader, Sportsbook', 'Trading'],
+    ['Affiliate Manager', 'Marketing'],
+    ['Customer Support Agent (German)', 'Customer support'],
+    ['Financial Controller', 'Finance'],
+    ['Accountant', 'Finance'],
+    ['Backend Engineer (Go)', 'Tech'],
+    ['Support Engineer', 'Tech'],
+    ['Product Owner', 'Product'],
+    ['Talent Acquisition Partner', 'People'],
+    ['Korean Speaking Game Presenter', 'Live casino'],
+    ['Shuffler', 'Live casino'],
+    ['Shopmitarbeiter in Teilzeit - gerne Quereinsteiger (m/w/d)', 'Retail'],
+    ['Business Development Manager, Monetization', 'Sales'],
+    ['Senior Casino Account Manager', 'Sales'],
+    ['Senior 2D Artist', 'Product'],
+    ['Project Manager - PMO', 'Operations'],
+    ['Head of Operations Live Casino', 'Live casino'],
+    ['Stadia - Bar & Catering Team Member', 'Retail'],
+    ['Pastry Cook', 'Other'],
+  ])('%s -> %s', (title, family) => {
+    expect(classifyFamily(title)).toBe(family);
+  });
+
+  it('falls back to the department only when the title says nothing', () => {
+    expect(classifyFamily('Specialist', 'Payments')).toBe('Payments');
+    expect(classifyFamily('Backend Engineer', 'Marketing')).toBe('Tech');
+  });
+});
+
+describe('classifyLevel', () => {
+  it.each([
+    ['Head of CRM', 'Lead'],
+    ['Engineering Director', 'Lead'],
+    ['Senior Trader', 'Senior'],
+    ['Sr. Data Engineer', 'Senior'],
+    ['Junior Accountant', 'Junior'],
+    ['Graduate Analyst', 'Junior'],
+    ['CRM Manager', 'Mid'],
+  ])('%s -> %s', (title, level) => {
+    expect(classifyLevel(title)).toBe(level);
+  });
+});
+
+describe('regionFor', () => {
+  it.each([
+    ["St Julian's", false, 'Malta'],
+    ['Gżira', false, 'Malta'],
+    ['Sliema, Malta / London, UK', false, 'Malta'],
+    ['London, UK / Sliema, Malta', false, 'UK'],
+    ['Limassol', false, 'Cyprus'],
+    ['Douglas, Isle of Man', false, 'Isle of Man'],
+    ['Sofia', false, 'Bulgaria'],
+    ['Remote EU', false, 'Remote'],
+    ['', true, 'Remote'],
+    ['Lima', false, 'Other'],
+  ])('%s -> %s', (location, remote, region) => {
+    expect(regionFor(location, remote)).toBe(region);
+  });
+
+  it('fingerprints ignore case, accents and bracketed suffixes', () => {
+    expect(fingerprint('c1', 'Customer Support Agent (German)', 'Malta')).toBe(fingerprint('c1', 'customer support  agent', 'Malta'));
+  });
+});
+
+describe('diffJobs', () => {
+  const f = (title: string, extra: Partial<HeldJob['fields']> = {}) => ({ title, location: 'Malta', region: 'Malta', remote: false, department: '', level: 'Mid', ...extra });
+  const held: HeldJob[] = [
+    { id: '1', externalId: 'a', fields: f('Accountant'), removedAt: null },
+    { id: '2', externalId: 'b', fields: f('Trader'), removedAt: null },
+    { id: '3', externalId: 'c', fields: f('MLRO'), removedAt: new Date('2026-11-01') },
+    { id: '4', externalId: 'd', fields: f('QA'), removedAt: null },
+  ];
+
+  it('finds created, changed, reopened, unchanged and removed jobs', () => {
+    const d = diffJobs(held, [
+      { externalId: 'a', fields: f('Accountant') },
+      { externalId: 'b', fields: f('Senior Trader', { level: 'Senior' }) },
+      { externalId: 'c', fields: f('MLRO') },
+      { externalId: 'e', fields: f('New role') },
+      { externalId: 'e', fields: f('New role') },
+    ], { allowRemovals: true });
+    expect(d.unchanged).toEqual(['1']);
+    expect(d.changed).toEqual([{ id: '2', fields: f('Senior Trader', { level: 'Senior' }), changes: { title: ['Trader', 'Senior Trader'], level: ['Mid', 'Senior'] } }]);
+    expect(d.reopened.map((r) => r.id)).toEqual(['3']);
+    expect(d.created.map((c) => c.externalId)).toEqual(['e']);
+    expect(d.removed).toEqual(['4']);
+  });
+
+  it('a new office text in the same region is a silent update, a new region is a change', () => {
+    const one: HeldJob[] = [{ id: '1', externalId: 'a', fields: f('Analyst', { location: 'Nicosia, Cyprus', region: 'Cyprus' }), removedAt: null }];
+    const same = diffJobs(one, [{ externalId: 'a', fields: f('Analyst', { location: 'Limassol, Cyprus', region: 'Cyprus' }) }], { allowRemovals: true });
+    expect(same.silent.map((x) => x.id)).toEqual(['1']);
+    expect(same.changed).toEqual([]);
+    const moved = diffJobs(one, [{ externalId: 'a', fields: f('Analyst', { location: 'Sliema', region: 'Malta' }) }], { allowRemovals: true });
+    expect(moved.changed[0].changes).toEqual({ region: ['Cyprus', 'Malta'] });
+  });
+
+  it('merges a job listed once per office into one job', () => {
+    const base = { externalId: 'X', title: 'Analyst', remote: false, department: '', url: 'u', postedAt: null };
+    const merged = mergeDuplicates([{ ...base, location: 'Limassol, Cyprus' }, { ...base, location: 'Sofia, Bulgaria' }, { ...base, location: 'Limassol, Cyprus' }]);
+    expect(merged).toEqual([{ ...base, location: 'Limassol, Cyprus / Sofia, Bulgaria' }]);
+  });
+
+  it('removes nothing when removals are not allowed', () => {
+    expect(diffJobs(held, [], { allowRemovals: false }).removed).toEqual([]);
+  });
+
+  it('treats a sudden collapse of a board as broken, not empty', () => {
+    expect(removalsLookSafe(3, 0)).toBe(true);
+    expect(removalsLookSafe(50, 0)).toBe(false);
+    expect(removalsLookSafe(50, 9)).toBe(false);
+    expect(removalsLookSafe(50, 10)).toBe(true);
+  });
+});

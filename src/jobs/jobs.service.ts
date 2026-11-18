@@ -1,0 +1,144 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { Brackets, DataSource } from 'typeorm';
+import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
+import { displayStatus, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS } from './jobs.logic.js';
+
+export interface JobQuery {
+  q?: string;
+  family?: string;
+  levels?: string[];
+  regions?: string[];
+  statuses?: string[];
+  since?: 'today' | '7d';
+  unseen?: boolean;
+  companyId?: string;
+  offset: number;
+  limit: number;
+}
+
+export interface JobCard {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  region: string;
+  remote: boolean;
+  family: string;
+  level: string;
+  status: string;
+  url: string;
+  firstSeenAt: string;
+  linkedin: string;
+  linkedinLagDays: number | null;
+}
+
+/** Families left out of the default "All" view (still reachable by pill or search). */
+export const DEFAULT_HIDDEN_FAMILIES = ['Retail'];
+
+export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+@Injectable()
+export class JobsService {
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  /** Open, visible jobs matching the query, newest first. */
+  async search(query: JobQuery, now = new Date()): Promise<{ matching: number; jobs: JobCard[] }> {
+    const qb = this.db
+      .createQueryBuilder(Job, 'j')
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['j', 'c.name'])
+      .where('j.removedAt IS NULL AND j.hidden = false');
+    if (query.q) {
+      qb.andWhere(new Brackets((w) => {
+        w.where('j.title ILIKE :q', { q: `%${query.q}%` }).orWhere('c.name ILIKE :q', { q: `%${query.q}%` });
+      }));
+    }
+    if (query.family && query.family !== 'All') qb.andWhere('j.family = :family', { family: query.family });
+    // Betting-shop and venue roles outnumber everything else at some operators;
+    // they stay one pill away instead of filling the default view.
+    else if (!query.q) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES });
+    if (query.levels?.length) qb.andWhere('j.level IN (:...levels)', { levels: query.levels });
+    if (query.regions?.length) qb.andWhere('j.region IN (:...regions)', { regions: query.regions });
+    if (query.companyId) qb.andWhere('j.companyId = :companyId', { companyId: query.companyId });
+    if (query.unseen) qb.andWhere('j.linkedinCheckedAt IS NOT NULL AND j.linkedinSeenAt IS NULL');
+    if (query.since === 'today') qb.andWhere('j.firstSeenAt >= :since', { since: maltaMidnight(now) });
+    if (query.since === '7d') qb.andWhere('j.firstSeenAt >= :since', { since: new Date(now.getTime() - 7 * 86_400_000) });
+    if (query.statuses?.length) {
+      const types = query.statuses.map((s) => ({ New: 'created', Changed: 'changed', Reposted: 'reposted' })[s]).filter(Boolean);
+      qb.andWhere('j.lastEventType IN (:...types) AND j.lastEventAt >= :recent', {
+        types: types.length ? types : ['none'],
+        recent: new Date(now.getTime() - STATUS_WINDOW_DAYS * 86_400_000),
+      });
+    }
+    const matching = await qb.getCount();
+    const rows = await qb.orderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST').addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
+    const jobs = rows.entities.map((j, i) => this.card(j, rows.raw[i]?.c_name ?? '', now));
+    return { matching, jobs };
+  }
+
+  private card(j: Job, company: string, now: Date): JobCard {
+    const li = linkedinState(j.linkedinCheckedAt, j.linkedinSeenAt);
+    return {
+      id: j.id, title: j.title, company, location: j.location, region: j.region, remote: j.remote,
+      family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: j.url,
+      firstSeenAt: j.firstSeenAt.toISOString(), linkedin: li,
+      linkedinLagDays: li === 'seen' && j.linkedinSeenAt ? Math.max(0, Math.round((j.linkedinSeenAt.getTime() - j.firstSeenAt.getTime()) / 86_400_000)) : null,
+    };
+  }
+
+  /** Counts for the pills and header: families and regions with open jobs. */
+  async summary() {
+    const base = () => this.db.createQueryBuilder(Job, 'j').where('j.removedAt IS NULL AND j.hidden = false');
+    const families = await base().select('j.family', 'name').addSelect('COUNT(*)::int', 'count').groupBy('j.family').orderBy('count', 'DESC').getRawMany<{ name: string; count: number }>();
+    const regions = await base().select('j.region', 'name').addSelect('COUNT(*)::int', 'count').groupBy('j.region').orderBy('count', 'DESC').getRawMany<{ name: string; count: number }>();
+    const { companies } = (await base().select('COUNT(DISTINCT j.companyId)::int', 'companies').getRawOne<{ companies: number }>()) ?? { companies: 0 };
+    const { checked } = (await base().select('COUNT(*)::int', 'checked').andWhere('j.linkedinCheckedAt IS NOT NULL').getRawOne<{ checked: number }>()) ?? { checked: 0 };
+    const last = await this.db.getRepository(Source).createQueryBuilder('s').select('MAX(s.lastOkAt)', 'at').getRawOne<{ at: Date | null }>();
+    return {
+      total: families.filter((f) => !DEFAULT_HIDDEN_FAMILIES.includes(f.name)).reduce((n, f) => n + f.count, 0),
+      allIncludingHidden: families.reduce((n, f) => n + f.count, 0),
+      companies,
+      families,
+      regions,
+      linkedinChecked: checked > 0,
+      updatedAt: last?.at ? new Date(last.at).toISOString() : null,
+    };
+  }
+
+  /** Events since a moment, for the agency MCP and the morning email. */
+  async eventsSince(since: Date, limit: number) {
+    return this.db
+      .createQueryBuilder(JobEvent, 'e')
+      .innerJoin(Job, 'j', 'j.id = e.jobId')
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['e.type AS type', 'e.at AS at', 'e.changes AS changes', 'j.id AS "jobId"', 'j.title AS title', 'c.name AS company', 'j.region AS region', 'j.family AS family', 'j.level AS level', 'j.url AS url'])
+      .where('e.at > :since AND j.hidden = false', { since })
+      .orderBy('e.at', 'DESC')
+      .limit(limit)
+      .getRawMany();
+  }
+
+  // ---- sign-ups ----
+
+  /** Registers (or re-registers) an email and returns a fresh access token. */
+  async signUp(email: string, company: string): Promise<string> {
+    const token = randomBytes(24).toString('base64url');
+    const repo = this.db.getRepository(Signup);
+    const normalised = email.trim().toLowerCase();
+    const existing = await repo.findOne({ where: { email: normalised } });
+    if (existing) await repo.update(existing.id, { tokenHash: sha256(token), company: company || existing.company });
+    else await repo.insert({ email: normalised, company, tokenHash: sha256(token) });
+    return token;
+  }
+
+  async isSignedIn(token: string | undefined): Promise<boolean> {
+    if (!token || token.length < 16) return false;
+    const repo = this.db.getRepository(Signup);
+    const signup = await repo.findOne({ where: { tokenHash: sha256(token) }, select: { id: true } });
+    if (!signup) return false;
+    await repo.update(signup.id, { lastSeenAt: new Date() });
+    return true;
+  }
+}

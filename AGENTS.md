@@ -1,0 +1,34 @@
+# firstlook
+
+Public website listing every open job at iGaming employers ("Every new iGaming job, the moment it appears"). NestJS 12 monolith: hourly collectors, Postgres (TypeORM), the public site in `public/`, and an MCP server. Product plan and decisions: `~/Developer/side-business research/JOB-BOARD.md` and its backend canvas. Hosted on the founder's Raspberry Pi (arm64) with Docker Compose.
+
+## Commands
+
+- `make dev-db` then `npm run start:dev`: Postgres on :5434 plus the app with watch mode (copy `.env.example` to `.env` first). `make dev` runs both in Docker instead.
+- `npm test` (Vitest, `*.spec.ts` next to sources), `npm run typecheck`, `npm run lint` (oxlint).
+- `npm run migration:generate -- src/database/migrations/<Name>` after any entity change, review it, commit it. `npm run migration:run` / `migration:show` against the `.env` database.
+- Prod on the Pi: `make up` (add `PROFILES=tunnel` for cloudflared), `make deploy`, `make logs`, `make psql`, `make db-backup`, `make db-restore FILE=...`. `make help` lists everything.
+
+## Map of the code
+
+- `src/collect/adapters/index.ts`: one pure `parse*` per hiring software (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Personio XML, Teamtailor RSS, Workable) plus its URL and pagination. Fixtures in `adapters.spec.ts` are trimmed real responses. Workable is undocumented and Cloudflare rate-limits it: expect failures.
+- `src/watchlist/watchlist.ts`: seed companies and their feeds, upserted on boot. Companies added through the admin MCP live only in the database.
+- `src/pipeline/`: `pipeline.service.ts` runs every enabled source (4 at a time) and writes snapshots, jobs, versions and events in one transaction per source. `diff.ts` (pure) decides created/changed/reopened/removed; `classify.ts` and `location.ts` (pure) map titles to families/levels and locations to regions. `scheduler.service.ts` seeds, reclassifies, then runs on `COLLECT_CRON` (hourly, Europe/Malta).
+- `src/jobs/`: public API. `GET /api/jobs` (anonymous: first `PUBLIC_JOB_LIMIT` only; `x-firstlook-token` from `POST /api/signups` pages through everything), `GET /api/summary` for pills and header counts.
+- `src/mcp/`: `/mcp` (Streamable HTTP, `@nestjs/mcp`). `mcp-auth.ts` is the bearer gate: `ADMIN_MCP_KEY` for `admin_*` tools, hashed agency keys (`api_keys`) for `search_jobs` and `job_changes_since`.
+- `public/`: the website, plain HTML/CSS/JS, no build step. Brand: navy #0F1F3D, sunrise #FF6B35, sky #DCE6F5, slate #5B6478, paper #F7F8FB; Sora / Inter / JetBrains Mono. Design source: the "Firstlook Brand" canvas (Website page).
+- `src/config.ts`: Zod-validated env; boot aborts on bad config. Add new env vars here and in `.env.example`.
+
+## Rules for every change
+
+- **Never fake a signal.** "Not on LinkedIn" shows only when a job-board check actually ran (`linkedinCheckedAt`); until job-board collection exists the pill stays hidden. A source's first collection is a backfill: jobs are `imported`, dated from the employer's posting date, and never shown as New.
+- **A broken fetch never removes jobs.** Failures skip the source; a board that collapses to under a fifth of its open jobs keeps them (`removalsLookSafe`).
+- **Only tracked fields make events** (title, region, remote, department, level). Office text alone is a silent update; multi-office feeds rotate it. Duplicated ids in one feed are merged (`mergeDuplicates`).
+- Admin fixes (`admin_fix_job`) set `manualOverride`; the classifier and reclassify-on-boot leave those jobs alone.
+- Snapshots are append-only and stored only when the body hash changes: the archive of what employers published is a long-term asset.
+- API values reach the page via `textContent` only (titles come from third-party feeds). Keep it that way.
+- Local schema synchronises from entities; production (`DB_SYNCHRONIZE=false`) runs committed migrations on boot. Generate a migration for every entity change before deploying.
+
+## NestJS 12 notes
+
+ESM only: relative imports end in `.js`, use `import.meta.dirname`, mocks are `vi.fn()`. Docs index: https://docs.nestjs.com/llms.txt. Validation is Zod via `StandardSchemaValidationPipe` and `@Query({ schema })` / `@Body({ schema })`. Check first-party `@nestjs/*` packages before adding a library.
