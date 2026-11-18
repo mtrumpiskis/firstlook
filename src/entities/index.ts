@@ -173,6 +173,24 @@ export class CompanyLogo {
   @Column({ type: 'timestamptz' }) fetchedAt: Date;
 }
 
+/**
+ * A message sent from the website's contact form. Read with the admin MCP
+ * tools; handledAt is set once someone has dealt with it.
+ */
+@Entity('contact_messages')
+export class ContactMessage {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ type: 'text', default: '' }) name: string;
+  @Column({ type: 'text' }) email: string;
+  /** company | job | mcp | other */
+  @Column({ type: 'text' }) topic: string;
+  @Column({ type: 'text' }) message: string;
+  /** The page the form was opened on, e.g. /about. */
+  @Column({ type: 'text', default: '' }) page: string;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @Column({ type: 'timestamptz', nullable: true }) handledAt: Date | null;
+}
+
 export const ENTITIES = [
   Company,
   Source,
@@ -185,4 +203,5 @@ export const ENTITIES = [
   JobSummary,
   JobDescription,
   CompanyLogo,
+  ContactMessage,
 ];
