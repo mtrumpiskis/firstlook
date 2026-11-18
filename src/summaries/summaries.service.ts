@@ -5,7 +5,7 @@ import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { DataSource } from 'typeorm';
 import type { AppConfig } from '../config.js';
-import { JobSummary } from '../entities/index.js';
+import { Company, Job, JobDescription, JobSummary, Source } from '../entities/index.js';
 import { DescriptionsService, type DescribedJob } from './descriptions.service.js';
 import { jobSummarySchema, SUMMARY_INSTRUCTIONS, summaryInput, type JobSummaryContent } from './summary.js';
 
@@ -18,8 +18,10 @@ const HOUR_MS = 3_600_000;
 const FORMAT = zodTextFormat(jobSummarySchema, 'job_summary');
 
 /**
- * AI summaries for the job modal, made on first view and stored, so each job
- * costs one model call ever. Failures are not stored: the next view retries.
+ * AI summaries for the job modal and job pages, made on first view or by the
+ * hourly backfill, and stored, so each job costs one model call ever.
+ * Failures are not stored: the next view retries; the backfill skips a job
+ * that failed earlier in this process.
  */
 @Injectable()
 export class SummariesService {
@@ -31,6 +33,9 @@ export class SummariesService {
   private readonly inflight = new Map<string, Promise<SummaryResult>>();
   /** When each summary of the last hour was generated, for the hourly cap. */
   private generatedAt: number[] = [];
+  private readonly backfillPerRun: number;
+  /** Jobs whose summary failed during this process's backfills: not retried until restart. */
+  private readonly backfillFailed = new Set<string>();
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
@@ -41,6 +46,7 @@ export class SummariesService {
     this.openai = key ? new OpenAI({ apiKey: key, timeout: 60_000, maxRetries: 1 }) : null;
     this.model = config.get('SUMMARY_MODEL', { infer: true });
     this.maxPerHour = config.get('SUMMARY_MAX_PER_HOUR', { infer: true });
+    this.backfillPerRun = config.get('SUMMARY_BACKFILL_PER_RUN', { infer: true });
   }
 
   /** null when the job does not exist (or is hidden). */
@@ -61,6 +67,39 @@ export class SummariesService {
     const work = this.generate(job).finally(() => this.inflight.delete(jobId));
     this.inflight.set(jobId, work);
     return work;
+  }
+
+  /**
+   * Summarises open jobs that already have a stored description and no summary,
+   * newest first. Runs after the description backfill; separate from the
+   * visitors' hourly cap. Returns how many were stored.
+   */
+  async backfill(limit = this.backfillPerRun): Promise<number> {
+    if (!this.openai || limit <= 0) return 0;
+    const rows = await this.db
+      .createQueryBuilder(Job, 'j')
+      .innerJoin(Source, 's', 's.id = j.sourceId')
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .innerJoin(JobDescription, 'd', 'd.jobId = j.id AND d.description IS NOT NULL')
+      .leftJoin(JobSummary, 'm', 'm.jobId = j.id')
+      .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'c.name AS company'])
+      .where('j.removedAt IS NULL AND j.hidden = false AND m.jobId IS NULL')
+      .orderBy('j.firstSeenAt', 'DESC')
+      .limit(limit + this.backfillFailed.size)
+      .getRawMany<DescribedJob & { title: string; location: string; company: string }>();
+    const queue = rows.filter((r) => !this.backfillFailed.has(r.id) && !this.inflight.has(r.id)).slice(0, limit);
+    let stored = 0;
+    const worker = async () => {
+      for (let job = queue.shift(); job; job = queue.shift()) {
+        const work = this.generate(job).finally(() => this.inflight.delete(job.id));
+        this.inflight.set(job.id, work);
+        if ((await work).status === 'ready') stored++;
+        else this.backfillFailed.add(job.id);
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    if (rows.length) this.logger.log(`Summaries: stored ${stored} in the backfill`);
+    return stored;
   }
 
   private async generate(job: DescribedJob & { title: string; location: string; company: string }): Promise<SummaryResult> {
