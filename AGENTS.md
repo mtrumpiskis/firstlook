@@ -11,8 +11,9 @@ Public website listing every open job at iGaming employers ("Every new iGaming j
 
 ## Map of the code
 
-- `src/collect/adapters/index.ts`: one pure `parse*` per hiring software (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Personio XML, Teamtailor RSS, Workable) plus its URL and pagination. Fixtures in `adapters.spec.ts` are trimmed real responses. Workable is undocumented and Cloudflare rate-limits it: expect failures.
+- `src/collect/adapters/index.ts`: one pure `parse*` per hiring software (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Personio XML, Teamtailor RSS, Workable, BambooHR, Pinpoint, Breezy) plus its URL and pagination. Fixtures in `adapters.spec.ts` are trimmed real responses. Workable is undocumented and Cloudflare rate-limits it: expect failures.
 - `src/watchlist/watchlist.ts`: seed companies and their feeds, upserted on boot. Companies added through the admin MCP live only in the database.
+- `docs/agents/sources.md`: which employers are on ATS we do not support yet, and the traps found while hunting for boards. Read it before adding sources.
 - `src/pipeline/`: `pipeline.service.ts` runs every enabled source (4 at a time) and writes snapshots, jobs, versions and events in one transaction per source. `diff.ts` (pure) decides created/changed/reopened/removed; `classify.ts` and `location.ts` (pure) map titles to families/levels and locations to regions. `scheduler.service.ts` seeds, reclassifies, then runs on `COLLECT_CRON` (hourly, Europe/Malta).
 - `src/jobs/`: public API. `GET /api/jobs` (anonymous: first `PUBLIC_JOB_LIMIT` only; `x-firstlook-token` from `POST /api/signups` pages through everything), `GET /api/summary` for pills and header counts.
 - `src/mcp/`: `/mcp` (Streamable HTTP, `@nestjs/mcp`). `mcp-auth.ts` is the bearer gate: `ADMIN_MCP_KEY` for `admin_*` tools, hashed agency keys (`api_keys`) for `search_jobs` and `job_changes_since`.
