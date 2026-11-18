@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { Company, Job, JobSummary } from '../entities/index.js';
 import type { JobSummaryContent } from '../summaries/summary.js';
 import { jobPath, SHORT_ID_LENGTH } from './seo.js';
+import { shownSql } from '../pipeline/location.js';
 
 export interface FacetCount { family: string; region: string; count: number; newest: Date }
 export interface CompanyCount { id: string; slug: string; name: string; segment: string; count: number; newest: Date | null }
@@ -15,7 +16,7 @@ export class SiteService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
   private open() {
-    return this.db.createQueryBuilder(Job, 'j').where('j.removedAt IS NULL AND j.hidden = false');
+    return this.db.createQueryBuilder(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql()}`);
   }
 
   /** The job a /jobs/<slug> URL points at (open or closed, never hidden), with its canonical path. */
@@ -26,7 +27,7 @@ export class SiteService {
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j.id AS id', 'j.title AS title', 'j.companyId AS "companyId"', 'c.name AS company'])
       // A range on the primary key: a LIKE on the id cast to text reads every row.
-      .where('j.hidden = false AND j.id BETWEEN :from AND :to', { from: `${prefix}-0000-0000-0000-000000000000`, to: `${prefix}-ffff-ffff-ffff-ffffffffffff` })
+      .where(`${shownSql()} AND j.id BETWEEN :from AND :to`, { from: `${prefix}-0000-0000-0000-000000000000`, to: `${prefix}-ffff-ffff-ffff-ffffffffffff` })
       .limit(10)
       .getRawMany<{ id: string; title: string; companyId: string; company: string }>();
     if (!rows.length) return null;
@@ -47,14 +48,16 @@ export class SiteService {
     return rows.map((r) => ({ ...r, newest: new Date(r.newest) }));
   }
 
-  /** Every company with its open-job count (zero included), biggest first. */
+  /** Every watched company with its open-job count (zero included), biggest first. */
   async companies(): Promise<CompanyCount[]> {
     const rows = await this.db
       .createQueryBuilder(Company, 'c')
-      .leftJoin(Job, 'j', 'j.companyId = c.id AND j.removedAt IS NULL AND j.hidden = false')
+      .leftJoin(Job, 'j', `j.companyId = c.id AND j.removedAt IS NULL AND ${shownSql()}`)
       .select(['c.id AS id', 'c.slug AS slug', 'c.name AS name', 'c.segment AS segment'])
       .addSelect('COUNT(j.id)::int', 'count')
       .addSelect('MAX(j.firstSeenAt)', 'newest')
+      // Retired employers (all sources switched off) have no page.
+      .where('EXISTS (SELECT 1 FROM sources s WHERE s."companyId" = c.id AND s.enabled = true)')
       .groupBy('c.id')
       .orderBy('count', 'DESC')
       .addOrderBy('c.name')

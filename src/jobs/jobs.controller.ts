@@ -5,6 +5,7 @@ import { SIGNUP_LIMIT, SUMMARY_LIMIT } from '../throttle.js';
 import { z } from 'zod';
 import { list } from './jobs.logic.js';
 import { JobsService } from './jobs.service.js';
+import { regionForCountry } from '../pipeline/location.js';
 
 const PAGE_SIZE = 48;
 
@@ -36,11 +37,14 @@ export class JobsController {
   /**
    * The public job grid, open to everyone (every job also has its own page for
    * search engines). `signedIn` only tells the page to hide the sign-up prompts.
+   * Jobs in the visitor's country come first when no location filter is set;
+   * nothing is hidden.
    */
   @Get('jobs')
   async list(
     @Query({ schema: jobsQuerySchema }) query: JobsQueryDto,
     @Headers('x-firstlook-token') token?: string,
+    @Headers('cf-ipcountry') country?: string,
   ) {
     const signedIn = await this.jobs.isSignedIn(token);
     const limit = PAGE_SIZE;
@@ -53,6 +57,7 @@ export class JobsController {
       statuses: list(query.statuses),
       since: query.since === 'any' ? undefined : query.since,
       unseen: Boolean(query.unseen),
+      prefer: regionForCountry(country) ?? undefined,
       offset,
       limit,
     });
@@ -84,9 +89,13 @@ export class JobsController {
     return result;
   }
 
+  /**
+   * Counts for the pills and header. `visitorRegion` is the region of the
+   * visitor's country (Cloudflare's CF-IPCountry; not stored), or null.
+   */
   @Get('summary')
-  counts() {
-    return this.jobs.summary();
+  async counts(@Headers('cf-ipcountry') country?: string) {
+    return { ...(await this.jobs.summary()), visitorRegion: regionForCountry(country) };
   }
 
   @Throttle(SIGNUP_LIMIT)

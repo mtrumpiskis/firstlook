@@ -51,7 +51,7 @@ async function api(path, options = {}) {
 async function loadSummary() {
   state.summary = await api('/api/summary');
   const s = state.summary;
-  $('sub').textContent = `${s.allIncludingHidden.toLocaleString('en-GB')} open roles at ${s.companies} iGaming companies, updated every hour.`;
+  $('sub').textContent = `${s.allIncludingHidden.toLocaleString('en-GB')} open roles in Europe at ${s.companies} iGaming companies, updated every hour.`;
   renderPills();
   renderFilterGroups();
 }
@@ -71,6 +71,19 @@ function renderPills() {
   // Only offer the LinkedIn filter once job-board checks have produced data.
   if (s?.linkedinChecked) {
     box.append(pill('Not on LinkedIn', state.unseen, () => { state.unseen = !state.unseen; refresh(); }, 'pill-signal'));
+  }
+  // A one-tap shortcut to the visitor's own country (from Cloudflare). Their
+  // jobs are already listed first; this narrows to them. Never applied by itself.
+  const near = (s?.regions ?? []).find((r) => r.name === s?.visitorRegion);
+  if (near) {
+    const only = state.regions.size === 1 && state.regions.has(near.name);
+    const where = { UK: 'in the UK', Netherlands: 'in the Netherlands', 'Isle of Man': 'on the Isle of Man' }[near.name] ?? `in ${near.name}`;
+    box.append(pill(`Jobs ${where}`, only, () => {
+      state.regions.clear();
+      if (!only) state.regions.add(near.name);
+      renderFilterGroups();
+      refresh();
+    }, 'pill-near', near.count));
   }
   box.append(pill('All', state.family === 'All', () => setFamily('All'), '', s?.total));
   for (const f of s?.families ?? []) {

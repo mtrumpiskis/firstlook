@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { ADAPTERS } from '../collect/adapters/index.js';
 import { Company, Source } from '../entities/index.js';
-import { WATCHLIST } from './watchlist.js';
+import { RETIRED_SLUGS, WATCHLIST } from './watchlist.js';
 
 export interface AddSourceInput {
   company: string;
@@ -21,7 +21,7 @@ export class WatchlistService {
 
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  /** Upserts the code-defined watchlist. Never disables or deletes anything. */
+  /** Upserts the code-defined watchlist and switches off retired employers. Never deletes anything. */
   async seed(): Promise<void> {
     let added = 0;
     for (const entry of WATCHLIST) {
@@ -31,6 +31,12 @@ export class WatchlistService {
       }
     }
     if (added) this.logger.log(`Watchlist: ${added} new sources added`);
+
+    const retired = await this.db.getRepository(Company).find({ where: { slug: In(RETIRED_SLUGS) }, select: { id: true } });
+    if (retired.length) {
+      const res = await this.db.getRepository(Source).update({ companyId: In(retired.map((c) => c.id)), enabled: true }, { enabled: false });
+      if (res.affected) this.logger.log(`Watchlist: ${res.affected} sources of retired employers switched off`);
+    }
   }
 
   /** Creates the company if needed, then the source. Returns true if the source is new. */

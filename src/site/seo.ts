@@ -1,6 +1,7 @@
 // Pure helpers for the server-rendered pages: URLs, the landing-page registry
 // and the JobPosting structured data Google's job listings read.
 import { FAMILIES } from '../pipeline/classify.js';
+import { EUROPEAN_REGIONS } from '../pipeline/location.js';
 
 export const SITE_URL = 'https://firstlook.jobs';
 
@@ -54,26 +55,20 @@ interface RegionInfo {
   country?: string;
 }
 
-const REGION_INFO: Record<string, RegionInfo> = {
-  Malta: { label: 'Malta', phrase: 'in Malta', country: 'MT' },
-  Cyprus: { label: 'Cyprus', phrase: 'in Cyprus', country: 'CY' },
-  Gibraltar: { label: 'Gibraltar', phrase: 'in Gibraltar', country: 'GI' },
-  'Isle of Man': { label: 'Isle of Man', phrase: 'on the Isle of Man', country: 'IM' },
-  UK: { label: 'UK', phrase: 'in the UK', country: 'GB' },
-  Bulgaria: { label: 'Bulgaria', phrase: 'in Bulgaria', country: 'BG' },
-  Spain: { label: 'Spain', phrase: 'in Spain', country: 'ES' },
-  Greece: { label: 'Greece', phrase: 'in Greece', country: 'GR' },
-  Sweden: { label: 'Sweden', phrase: 'in Sweden', country: 'SE' },
-  Serbia: { label: 'Serbia', phrase: 'in Serbia', country: 'RS' },
-  Poland: { label: 'Poland', phrase: 'in Poland', country: 'PL' },
-  Germany: { label: 'Germany', phrase: 'in Germany', country: 'DE' },
-  Estonia: { label: 'Estonia', phrase: 'in Estonia', country: 'EE' },
-  Ukraine: { label: 'Ukraine', phrase: 'in Ukraine', country: 'UA' },
-  Georgia: { label: 'Georgia', phrase: 'in Georgia', country: 'GE' },
-  Armenia: { label: 'Armenia', phrase: 'in Armenia', country: 'AM' },
-  'North America': { label: 'North America', phrase: 'in North America' },
-  Remote: { label: 'Remote', phrase: 'remote' },
+/** How a heading names a region when "in <name>" reads wrong. */
+const PHRASES: Record<string, string> = {
+  UK: 'in the UK',
+  'Isle of Man': 'on the Isle of Man',
+  Netherlands: 'in the Netherlands',
+  Remote: 'remote',
 };
+
+// One page per European country the classifier knows, plus Remote. Regions
+// outside Europe are collected but never shown, so they get no pages.
+const REGION_INFO: Record<string, RegionInfo> = Object.fromEntries([
+  ...EUROPEAN_REGIONS.map((r): [string, RegionInfo] => [r.name, { label: r.name, phrase: PHRASES[r.name] ?? `in ${r.name}`, country: r.iso }]),
+  ['Remote', { label: 'Remote', phrase: PHRASES.Remote }],
+]);
 
 export const REGION_FACETS: Facet[] = Object.entries(REGION_INFO).map(([value, info]) => ({ slug: slugify(value), value, label: info.label }));
 
