@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>About firstlook · Where the jobs come from, and the MCP</title>
+  <meta name="description" content="How firstlook collects iGaming jobs every hour from employers' own hiring systems, and how to search them from an AI assistant through the firstlook MCP server.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="about">
+  <header class="hero" id="top">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="firstlook home">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>
+        <span>firstlook</span>
+      </a>
+      <nav class="nav">
+        <a class="nav-link" href="/#contact">Contact us</a>
+        <a class="btn btn-navy" href="/">Browse jobs</a>
+      </nav>
+    </div>
+    <div class="wrap hero-body">
+      <div class="hero-text">
+        <h1>How firstlook works</h1>
+        <p class="sub">Where every job comes from, and how to search them from your AI assistant.</p>
+      </div>
+      <nav class="toc" aria-label="On this page">
+        <a href="#sources"><span class="toc-n">1</span>The sources</a>
+        <a href="#mcp"><span class="toc-n">2</span>The MCP server</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap prose-wrap">
+    <!-- 1. Sources -->
+    <section class="chapter" id="sources" aria-labelledby="sources-title">
+      <p class="eyebrow">1 · The sources</p>
+      <h2 id="sources-title">Straight from the employer, every hour</h2>
+      <p class="lead">firstlook doesn't copy job boards or recruiters' reposts. Every hour we read the hiring system each iGaming employer uses to publish its own vacancies, the same feed that powers their careers page. If a job is on firstlook, the employer published it.</p>
+
+      <dl class="stats">
+        <div><dt>Employers</dt><dd data-stat="companies">110+</dd></div>
+        <div data-stat-box="total" hidden><dt>Open jobs</dt><dd data-stat="total"></dd></div>
+        <div><dt>Hiring systems</dt><dd>12</dd></div>
+        <div><dt>Last checked</dt><dd data-stat="updated">Every hour</dd></div>
+      </dl>
+
+      <h3>The hiring systems we read</h3>
+      <p>Most iGaming employers post their jobs through one of these. When a company is on any of them, we can follow it.</p>
+      <ul class="chips" aria-label="Supported hiring systems">
+        <li>Teamtailor</li><li>Greenhouse</li><li>BambooHR</li><li>Ashby</li>
+        <li>SmartRecruiters</li><li>Workday</li><li>Workable</li><li>Lever</li>
+        <li>Recruitee</li><li>Pinpoint</li><li>Breezy</li><li>Personio</li>
+      </ul>
+      <p class="note">Operators, game studios, platform providers, affiliates and payment companies, from Malta, Cyprus, Gibraltar and the Isle of Man to the rest of Europe and North America.</p>
+
+      <h3>What happens each hour</h3>
+      <ol class="steps">
+        <li><strong>Read.</strong> We fetch every employer's feed, four at a time, politely and with our own name on the request.</li>
+        <li><strong>Compare.</strong> Each job is matched to what we saw last hour, so we know what is new, changed, reposted or gone.</li>
+        <li><strong>Sort.</strong> Titles are mapped to an area (Tech, Compliance, Payments, CRM…) and a level, and offices to a region, so the filters work across employers.</li>
+        <li><strong>Keep.</strong> When a feed changes, we store a copy of exactly what the employer published, so the record of who was hiring, and when, stays intact.</li>
+      </ol>
+
+      <h3>Rules we hold ourselves to</h3>
+      <ul class="rules">
+        <li><strong>New means new.</strong> When we add an employer, the jobs already open are dated from the employer's own posting date and never shown as New. Only jobs that appear after that get the label.</li>
+        <li><strong>A failed check never removes a job.</strong> If an employer's feed is down, or suddenly shows a fraction of its usual jobs, we keep what was there and try again next hour.</li>
+        <li><strong>Only real changes count.</strong> A job is marked Changed when its title, location, remote status, team or level changes. Shuffled office lists don't count.</li>
+        <li><strong>No signal we can't back up.</strong> A label like "Not on LinkedIn" appears only once we've actually checked.</li>
+        <li><strong>You apply with the employer.</strong> Every job links to the employer's own page. We're never in between.</li>
+      </ul>
+
+      <div class="callout">
+        <h3>Not covered yet</h3>
+        <p>Some big names publish only on their own careers sites or on systems without a public feed. We're building readers for those next. Missing a company you care about? <a href="/#contact">Tell us</a> and we'll look into it.</p>
+      </div>
+    </section>
+
+    <!-- 2. MCP -->
+    <section class="chapter" id="mcp" aria-labelledby="mcp-title">
+      <p class="eyebrow">2 · The MCP server</p>
+      <h2 id="mcp-title">Search firstlook from your AI assistant</h2>
+      <p class="lead">firstlook speaks the Model Context Protocol (MCP), the open standard AI assistants use to connect to outside data. Connect Claude, Cursor or any other MCP client and ask in plain words: the assistant searches every open job, with no 10-job limit.</p>
+
+      <div class="ask">
+        <p class="ask-label">Things you can ask</p>
+        <ul>
+          <li>"Which senior compliance roles opened in Malta this week?"</li>
+          <li>"What's new at game studios since yesterday morning?"</li>
+          <li>"List every remote payments job, grouped by company."</li>
+          <li>"Which jobs were removed or reposted since Monday?"</li>
+        </ul>
+      </div>
+
+      <h3>Who it's for</h3>
+      <p>Recruitment agencies and in-house talent teams who track the iGaming market every day. It's read-only: it returns the same jobs as the website, never anything about the people who use it.</p>
+
+      <h3>Connect</h3>
+      <p>The server lives at one address and uses Streamable HTTP. Every request carries your key as a bearer token.</p>
+      <div class="code-block">
+        <span class="code-label">Endpoint</span>
+        <code>https://firstlook.jobs/mcp</code>
+      </div>
+      <div class="code-block">
+        <span class="code-label">Claude Code</span>
+        <code>claude mcp add --transport http firstlook https://firstlook.jobs/mcp --header "Authorization: Bearer YOUR_KEY"</code>
+      </div>
+      <div class="code-block">
+        <span class="code-label">Other clients (JSON config)</span>
+<pre><code>{
+  "mcpServers": {
+    "firstlook": {
+      "type": "http",
+      "url": "https://firstlook.jobs/mcp",
+      "headers": { "Authorization": "Bearer YOUR_KEY" }
+    }
+  }
+}</code></pre>
+      </div>
+
+      <h3>Tools</h3>
+      <div class="tools">
+        <article class="tool">
+          <h4><code>search_jobs</code></h4>
+          <p>Open jobs, newest first. Filters combine.</p>
+          <table>
+            <tbody>
+              <tr><th scope="row"><code>q</code></th><td>Words in the job title or company name</td></tr>
+              <tr><th scope="row"><code>family</code></th><td>Area: Tech, Product, Marketing, CRM, Compliance, Payments, Trading, Live casino, Customer support, Finance, People, Sales, Operations…</td></tr>
+              <tr><th scope="row"><code>regions</code></th><td>e.g. Malta, Cyprus, Gibraltar, Isle of Man, Remote</td></tr>
+              <tr><th scope="row"><code>levels</code></th><td>Junior, Mid, Senior, Lead</td></tr>
+              <tr><th scope="row"><code>since</code></th><td><code>today</code> (Malta time) or <code>7d</code></td></tr>
+              <tr><th scope="row"><code>limit</code>, <code>offset</code></th><td>Up to 100 per page</td></tr>
+            </tbody>
+          </table>
+        </article>
+        <article class="tool">
+          <h4><code>job_changes_since</code></h4>
+          <p>Everything that moved since a moment: new, changed, reposted and removed jobs, with what changed. Ideal for a daily "what's new since yesterday" check.</p>
+          <table>
+            <tbody>
+              <tr><th scope="row"><code>since</code></th><td>ISO timestamp, e.g. <code>2026-11-17T07:30:00+01:00</code></td></tr>
+              <tr><th scope="row"><code>limit</code></th><td>Up to 500 events</td></tr>
+            </tbody>
+          </table>
+        </article>
+      </div>
+
+      <div class="callout callout-orange">
+        <h3>Get a key</h3>
+        <p>Keys are issued per agency and are free during early access. <a href="/#contact">Get in touch</a> with your company name and we'll send you one. Only a fingerprint of your key is stored, and it can be revoked at any time.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <section>
+        <h2>firstlook</h2>
+        <p>Every new iGaming job, the moment it appears. <a href="/">Browse the jobs</a>.</p>
+      </section>
+      <section>
+        <h2>Contact us</h2>
+        <p>Missing a company, a job that looks wrong, or want an MCP key? <a href="/#contact">Tell us</a>.</p>
+      </section>
+    </div>
+  </footer>
+
+  <script src="/about.js" type="module"></script>
+</body>
+</html>
