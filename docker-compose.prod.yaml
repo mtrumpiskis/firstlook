@@ -36,8 +36,14 @@ services:
       # Production never synchronises: it runs the committed migrations on boot.
       DB_SYNCHRONIZE: 'false'
       ADMIN_MCP_KEY: ${ADMIN_MCP_KEY:?ADMIN_MCP_KEY required}
+      # Sources that block by IP (Workable) go out through the WARP sidecar.
+      # socks5h, not socks5: DNS resolves proxy-side. Set it empty in .env to
+      # send everything direct.
+      SCRAPER_PROXY_URL: ${SCRAPER_PROXY_URL-socks5h://warp:1080}
     depends_on:
       postgres:
+        condition: service_healthy
+      warp:
         condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'node -e "fetch(''http://localhost:3000/health/live'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"']
@@ -122,6 +128,42 @@ services:
     logging: *default-logging
     network_mode: none
 
+  # Cloudflare WARP egress: SOCKS5 on warp:1080 gives proxied sources a
+  # Cloudflare IP instead of ours. Workable's widget API rate-limits by IP
+  # (429 from the plain client, 200 through WARP, tested 18 Nov 2026). Same
+  # setup as ../Bluebahar/backend.
+  warp:
+    # Pinned: a `latest` pull can swap the WARP client under a working tunnel.
+    image: caomingjun/warp:2026.6.836.0-2.12.0
+    restart: unless-stopped
+    device_cgroup_rules:
+      - 'c 10:200 rwm'
+    cap_add:
+      - MKNOD
+      - AUDIT_WRITE
+      - NET_ADMIN
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: 0
+      net.ipv4.conf.all.src_valid_mark: 1
+    environment:
+      WARP_SLEEP: '2'
+    volumes:
+      - warp_data:/var/lib/cloudflare-warp
+    healthcheck:
+      # The observed failure is "SOCKS port up, tunnel dead": check end to end.
+      test: ['CMD-SHELL', 'curl -sf --socks5-hostname 127.0.0.1:1080 https://cloudflare.com/cdn-cgi/trace | grep -q warp=on']
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
+    labels:
+      - 'autoheal=true'
+    networks:
+      - backend
+
   # Cloudflare Tunnel: publishes the site and /mcp without opening ports.
   # Create the tunnel in the Cloudflare dashboard, point its public hostname
   # at http://app:3000, and put its token in TUNNEL_TOKEN.
@@ -143,6 +185,7 @@ services:
 
 volumes:
   pgdata:
+  warp_data:
 
 networks:
   backend:

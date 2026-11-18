@@ -68,7 +68,10 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Coolbet', slug: 'coolbet', segment: 'operator', hubs: ['Estonia'], sources: [{ kind: 'teamtailor', key: 'coolbet' }] },
   { name: 'Allwyn UK', slug: 'allwyn-uk', segment: 'operator', hubs: ['UK'], sources: [{ kind: 'workable', key: 'allwynuk' }] },
   { name: 'CoinPoker', slug: 'coinpoker', segment: 'operator', hubs: ['Remote'], sources: [{ kind: 'teamtailor', key: 'coinpoker' }] },
+  { name: 'Flutter UK & Ireland (Sky Bet, Paddy Power)', slug: 'flutter-uki', segment: 'operator', hubs: ['UK', 'Ireland', 'Gibraltar'], sources: [{ kind: 'workday', key: 'flutterbe.wd3/FlutterUKI_External' }] },
+  { name: 'Betway (Super Group)', slug: 'betway', segment: 'operator', hubs: ['Malta', 'South Africa', 'Guernsey'], sources: [{ kind: 'workday', key: 'myhcm.wd3/Betway' }, { kind: 'workday', key: 'myhcm.wd3/Betway_Africa' }] },
   // Operators: Americas and Australia
+  { name: 'DraftKings', slug: 'draftkings', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'workday', key: 'draftkings.wd1/DraftKings' }] },
   { name: 'Fanatics Betting & Gaming', slug: 'fanatics-betting-gaming', segment: 'operator', hubs: ['North America', 'UK'], sources: [{ kind: 'greenhouse', key: 'fanaticsfbg' }] },
   { name: 'Easygo (Stake)', slug: 'easygo', segment: 'operator', hubs: ['Australia', 'North America'], sources: [{ kind: 'greenhouse', key: 'easygo' }] },
   { name: 'Jackpot.com', slug: 'jackpot-com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'jackpot' }] },
@@ -111,6 +114,8 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Evoplay', slug: 'evoplay', segment: 'supplier', hubs: ['Ukraine', 'Cyprus', 'Poland'], sources: [{ kind: 'greenhouse', key: 'evoplaygames' }] },
   { name: 'Tom Horn Gaming', slug: 'tom-horn-gaming', segment: 'supplier', hubs: ['Malta', 'Czechia'], sources: [{ kind: 'teamtailor', key: 'tomhorngaming' }] },
   { name: '3 Oaks Gaming', slug: '3-oaks-gaming', segment: 'supplier', hubs: ['Malta', 'Cyprus'], sources: [{ kind: 'workable', key: '3-oaks-gaming' }] },
+  { name: 'Aristocrat', slug: 'aristocrat', segment: 'supplier', hubs: ['Australia', 'North America', 'UK'], sources: [{ kind: 'workday', key: 'aristocrat.wd3/AristocratExternalCareersSite' }] },
+  { name: 'Bragg Gaming (incl. Oryx)', slug: 'bragg-gaming', segment: 'supplier', hubs: ['Slovenia', 'Canada'], sources: [{ kind: 'workday', key: 'bragggaming.wd107/External' }] },
   // Platforms and affiliates
   { name: 'Medier', slug: 'medier', segment: 'affiliate', hubs: ['Spain', 'Malta'], sources: [{ kind: 'greenhouse', key: 'medier' }] },
   { name: 'Gaming Innovation Group', slug: 'gig', segment: 'platform', hubs: ['Malta'], sources: [{ kind: 'pinpoint', key: 'gig' }] },

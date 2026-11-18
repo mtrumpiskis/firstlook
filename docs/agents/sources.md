@@ -25,11 +25,6 @@ Traps found on the way:
 
 | Employer | ATS | Board |
 | --- | --- | --- |
-| DraftKings | Workday | draftkings.wd1.myworkdayjobs.com/DraftKings (~70) |
-| Aristocrat | Workday | aristocrat.wd3.myworkdayjobs.com/AristocratExternalCareersSite (~200) |
-| Betway / Super Group | Workday | myhcm.wd3.myworkdayjobs.com/Betway and /Betway_Africa |
-| Flutter UK&I (Sky Bet, Paddy Power) | Workday | flutterbe.wd3.myworkdayjobs.com/FlutterUKI_External |
-| Bragg Gaming (incl. Oryx) | Workday | bragggaming.wd107.myworkdayjobs.com/en-US/External |
 | Pragmatic Play | Jobvite | jobs.jobvite.com/pragmaticplay |
 | 888 / evoke | Comeet | comeet.co/jobs/E2.001 (via jobs.888.com) |
 | Rank Group | Dayforce | jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL |
@@ -44,15 +39,21 @@ Traps found on the way:
 | Xtremepush | Personio (.com) | xtremepush.jobs.personio.com (feed empty on 18 Nov) |
 | Allwyn Lottery Solutions, Allwyn North America, betPawa, Logifuture | Workable | allwynls, allwynnorthamerica, betpawa, logifuture: seen in search results, not checked (Workable rate limit) |
 
-Workday is the biggest gap (DraftKings, Aristocrat, Betway, Flutter). Its job
-API (`POST /wday/cxs/<tenant>/<site>/jobs`) refused a plain Node fetch from
-this machine; try it through an impersonating client and the WARP egress
-sidecar (the setup in ../Bluebahar/backend `scraper-client.ts`). HiBob's job
-API needs a session.
+## Blocks and what gets past them (tested 18 Nov 2026)
 
-Workable: ~1,000 quick probes got the Mac mini's IP blocked by Cloudflare
-(error 1015, 24 h Retry-After). ComeOn, OpenBet, Allwyn UK and 3 Oaks were
-added from their careers-page links, without a live fetch.
+- **Workday** (`workday` adapter): the job API works with a plain POST and our
+  own user agent. One tenant answered 403 for a while after a burst of
+  requests, then 200 again without cookies: it was throttling, not a block.
+- **Workable**: rate-limits by source IP (429). Plain client 429, impit
+  alone 429, impit through WARP 200. That's why `workable` is `proxied`.
+- **Careers pages behind Cloudflare** (for future page scrapers): impit's
+  Chrome fingerprint gets past the challenge on careers.draftkings.com,
+  coinspaid.com and lottomatica.com, with or without WARP. It didn't on
+  videoslots.com, underdogfantasy.com, spinomenal.com or betmgm.com (those
+  need a real browser), and superbet.com's 451 is geo-blocking.
+- impit's `fetch` wants header tuples and a `Uint8Array` body; a `Headers`
+  object or a string body throws a napi error.
+
 Greenhouse EU boards (job-boards.eu.greenhouse.io) are served by the normal
 US API; Lever EU boards need the "eu:" key prefix.
 

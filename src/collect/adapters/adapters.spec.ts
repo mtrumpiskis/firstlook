@@ -12,6 +12,8 @@ import {
   parseSmartRecruiters,
   parseTeamtailor,
   parseWorkable,
+  parseWorkday,
+  workdayBoard,
   teamtailorHost,
 } from './index.js';
 
@@ -115,6 +117,37 @@ describe('feed parsers', () => {
     expect(teamtailorHost('swishanalytics.na')).toBe('swishanalytics.na.teamtailor.com');
     expect(teamtailorHost('careers.relax-gaming.com')).toBe('careers.relax-gaming.com');
     expect(() => teamtailorHost('evil.com/x?')).toThrow();
+  });
+
+  it('workday: a real location, or the primary office from the path', () => {
+    const jobs = parseWorkday(JSON.stringify({ total: 2, jobPostings: [
+      { title: 'Customer Service Agent', externalPath: '/job/Manchester-NH-US/Customer-Service-Agent_R0022069', locationsText: 'Manchester, NH, US', postedOn: 'Posted Today', bulletFields: ['R0022069'] },
+      { title: 'Commercial Manager', externalPath: '/job/SI---Ljubljana/Commercial-Manager_', locationsText: '3 Locations', postedOn: 'Posted 5 Days Ago' },
+    ] }), 'bragggaming.wd107/External');
+    expect(jobs[0]).toMatchObject({ externalId: '/job/Manchester-NH-US/Customer-Service-Agent_R0022069', location: 'Manchester, NH, US', postedAt: null, url: 'https://bragggaming.wd107.myworkdayjobs.com/en-US/External/job/Manchester-NH-US/Customer-Service-Agent_R0022069' });
+    expect(jobs[1].location).toBe('SI - Ljubljana');
+  });
+
+  it('workday keys', () => {
+    expect(workdayBoard('myhcm.wd3/Betway_Africa')).toEqual({ host: 'myhcm.wd3.myworkdayjobs.com', tenant: 'myhcm', site: 'Betway_Africa' });
+    expect(() => workdayBoard('draftkings.wd1.myworkdayjobs.com/DraftKings')).toThrow();
+  });
+
+  it('workday pages with POST until a short page', async () => {
+    const calls: { url: string; body: any }[] = [];
+    const page = (n: number) => JSON.stringify({ total: 0, jobPostings: Array.from({ length: n }, (_, i) => ({ title: 'T', externalPath: `/job/X/T_${calls.length}-${i}`, locationsText: 'X' })) });
+    const result = await ADAPTERS.workday.fetch('draftkings.wd1/DraftKings', async (url, init) => {
+      calls.push({ url, body: JSON.parse(init!.body) });
+      return page(calls.length === 1 ? 20 : 3);
+    });
+    expect(calls.map((c) => c.body.offset)).toEqual([0, 20]);
+    expect(calls[0].url).toBe('https://draftkings.wd1.myworkdayjobs.com/wday/cxs/draftkings/DraftKings/jobs');
+    expect(result.jobs).toHaveLength(23);
+  });
+
+  it('workable goes through the proxy', () => {
+    expect(ADAPTERS.workable.proxied).toBe(true);
+    expect(ADAPTERS.greenhouse.proxied).toBeUndefined();
   });
 
   it('workable', () => {
