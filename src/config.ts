@@ -45,6 +45,9 @@ export const configSchema = z.object({
   DESCRIPTION_FETCH_PER_RUN: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(5_000).default(200)),
   // New summaries per hour across all visitors (each is one paid model call).
   SUMMARY_MAX_PER_HOUR: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(10_000).default(60)),
+  // Summaries made ahead of any visit after each hourly run, for the job pages
+  // (~$0.001 each). 0 turns the backfill off.
+  SUMMARY_BACKFILL_PER_RUN: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(5_000).default(150)),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
