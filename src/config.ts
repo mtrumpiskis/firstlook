@@ -32,7 +32,7 @@ export const configSchema = z.object({
   ADMIN_MCP_KEY: z.preprocess(blankAsUnset, z.string().min(24).optional()),
   USER_AGENT: z.preprocess(
     blankAsUnset,
-    z.string().default('firstlook-collector/0.1 (+https://firstlook.jobs)'),
+    z.string().default('firstlook-collector/0.1 (+https://firstlookroles.com)'),
   ),
   // Egress proxy for sources that block by IP (adapters with proxied: true).
   // Prod: socks5h://warp:1080, the WARP sidecar. Unset: everything goes direct.

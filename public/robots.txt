@@ -2,4 +2,4 @@
 User-agent: *
 Disallow: /mcp
 
-Sitemap: https://firstlook.jobs/sitemap.xml
+Sitemap: https://firstlookroles.com/sitemap.xml
