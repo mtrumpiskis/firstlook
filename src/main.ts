@@ -13,6 +13,11 @@ async function bootstrap() {
   // Validates every parameter that declares a Zod schema (@Query({ schema })).
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.use(compression());
+  // HTTPS-only headers (upgrade-insecure-requests, HSTS) belong to production,
+  // where the tunnel terminates TLS. Locally the site is served over plain
+  // http (localhost, LAN, Tailscale IP), and those headers make the browser
+  // retry every asset over https and fail with a TLS error.
+  const production = app.get(ConfigService).get<string>('NODE_ENV') === 'production';
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -20,8 +25,10 @@ async function bootstrap() {
         directives: {
           'style-src': ["'self'", 'https://fonts.googleapis.com'],
           'font-src': ["'self'", 'https://fonts.gstatic.com'],
+          'upgrade-insecure-requests': production ? [] : null,
         },
       },
+      strictTransportSecurity: production,
     }),
   );
   // Behind the Pi's tunnel: trust the first proxy for client IPs.
