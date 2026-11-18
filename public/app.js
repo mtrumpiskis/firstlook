@@ -252,7 +252,8 @@ function renderJob(job) {
   if (!tag.hidden) { tag.className = `tag tag-${job.status.toLowerCase()}`; tag.textContent = job.status; }
   $('job-closed').hidden = !job.closed;
   const apply = $('job-apply');
-  apply.href = job.url;
+  apply.hidden = !job.url;
+  if (job.url) apply.href = job.url;
   apply.textContent = job.closed ? 'Open employer page ↗' : 'View and apply ↗';
 
   // A backfilled job's firstSeenAt is the employer's posting date, not when we saw it.
@@ -304,7 +305,7 @@ function renderSummary(result) {
     );
     return;
   }
-  if (!result || (result.status === 'unavailable' && result.reason === 'disabled')) { box.hidden = true; return; }
+  if (!result || (result.status === 'unavailable' && (result.reason === 'disabled' || result.reason === 'closed'))) { box.hidden = true; return; }
   box.hidden = false;
   if (result.status !== 'ready') {
     body.replaceChildren(el('p', { className: 'summary-note', textContent: UNAVAILABLE_TEXT[result.reason] ?? UNAVAILABLE_TEXT.failed }));

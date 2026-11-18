@@ -30,7 +30,7 @@ const attr = (tag: string, name: string) => new RegExp(`\\s${name}\\s*=\\s*("([^
  */
 export function iconCandidates(html: string, pageUrl: string): string[] {
   const icons: Icon[] = [];
-  for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+  for (const [tag] of html.matchAll(/<link\b[^<>]*>/gi)) {
     const rel = attr(tag, 'rel')?.toLowerCase().split(/\s+/) ?? [];
     const href = attr(tag, 'href');
     if (!href || href.startsWith('data:')) continue;
