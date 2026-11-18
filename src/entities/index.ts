@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  PrimaryColumn,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
@@ -127,6 +128,21 @@ export class ApiKey {
   @Column({ type: 'timestamptz', nullable: true }) revokedAt: Date | null;
 }
 
+/**
+ * The employer's description of a job, read once when someone first opens it,
+ * and the AI summary of it shown in the job modal.
+ */
+@Entity('job_summaries')
+export class JobSummary {
+  @PrimaryColumn({ type: 'uuid' }) jobId: string;
+  @Column({ type: 'text' }) description: string;
+  @Column({ type: 'jsonb' }) summary: Record<string, unknown>;
+  @Column({ type: 'text' }) model: string;
+  @Column({ type: 'int', default: 0 }) inputTokens: number;
+  @Column({ type: 'int', default: 0 }) outputTokens: number;
+  @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+}
+
 export const ENTITIES = [
   Company,
   Source,
@@ -136,4 +152,5 @@ export const ENTITIES = [
   JobEvent,
   Signup,
   ApiKey,
+  JobSummary,
 ];

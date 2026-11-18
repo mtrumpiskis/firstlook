@@ -1,0 +1,78 @@
+import { decodeEntities, descriptionRequest, htmlToText, usableDescription } from './description.js';
+
+const ref = (kind: string, key: string, externalId: string, url = 'https://example.com/job') => ({ kind, key, externalId, url });
+
+describe('htmlToText', () => {
+  it('keeps paragraphs and list items, drops tags and scripts', () => {
+    const html = '<p>About <strong>us</strong></p><script>x()</script><ul><li>SQL</li><li>Python&nbsp;3</li></ul><p>Pay&amp;perks<br>here</p>';
+    expect(htmlToText(html)).toBe('About us\n\n- SQL\n- Python 3\nPay&perks\nhere');
+  });
+
+  it('decodes numeric and named entities', () => {
+    expect(decodeEntities('&#39;a&#x27; &lt;b&gt; &eacute;')).toBe("'a' <b> &eacute;");
+  });
+});
+
+describe('descriptionRequest', () => {
+  it('reads Greenhouse content, which is HTML escaped as text', () => {
+    const req = descriptionRequest(ref('greenhouse', 'geniussports', '8008053003'));
+    expect(req.url).toBe('https://boards-api.greenhouse.io/v1/boards/geniussports/jobs/8008053003');
+    expect(req.extract(JSON.stringify({ content: '&lt;p&gt;&lt;strong&gt;About Legend&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;Fun &amp;amp; games&lt;/p&gt;' }))).toBe('About Legend\nFun & games');
+  });
+
+  it('joins Lever description, lists and closing text', () => {
+    const req = descriptionRequest(ref('lever', 'eu:winamax', 'abc'));
+    expect(req.url).toBe('https://api.eu.lever.co/v0/postings/winamax/abc');
+    const body = JSON.stringify({ descriptionPlain: 'Intro', lists: [{ text: 'REQUISITOS', content: '<li>SQL</li>' }], additionalPlain: 'Outro' });
+    expect(req.extract(body)).toBe('Intro\n\nREQUISITOS\n\n- SQL\n\nOutro');
+  });
+
+  it('finds the job in an Ashby board', () => {
+    const req = descriptionRequest(ref('ashby', 'leovegasgroup', 'b'));
+    const body = JSON.stringify({ jobs: [{ id: 'a', descriptionPlain: 'other' }, { id: 'b', descriptionPlain: 'ABOUT THE ROLE' }] });
+    expect(req.extract(body)).toBe('ABOUT THE ROLE');
+    expect(req.extract(JSON.stringify({ jobs: [] }))).toBe('');
+  });
+
+  it('reads SmartRecruiters sections, role first', () => {
+    const req = descriptionRequest(ref('smartrecruiters', 'entain', '7'));
+    const body = JSON.stringify({ jobAd: { sections: { companyDescription: { title: 'Company', text: '<p>Entain</p>' }, jobDescription: { title: 'Role', text: '<p>Cook</p>' } } } });
+    expect(req.extract(body)).toBe('Role\n\nCook\n\nCompany\n\nEntain');
+  });
+
+  it('finds the item in a Teamtailor feed', () => {
+    const req = descriptionRequest(ref('teamtailor', 'everymatrix', 'g2'));
+    expect(req.url).toBe('https://everymatrix.teamtailor.com/jobs.rss');
+    const rss = '<rss><channel><item><guid>g1</guid><description>no</description></item><item><guid>g2</guid><description>&lt;p&gt;About us&lt;/p&gt;</description></item></channel></rss>';
+    expect(req.extract(rss)).toBe('About us');
+  });
+
+  it('reads Personio job descriptions from the XML feed', () => {
+    const req = descriptionRequest(ref('personio', 'acme', '12'));
+    const xml = '<workzag-jobs><position><id>12</id><jobDescriptions><jobDescription><name>Your tasks</name><value><![CDATA[<ul><li>Ship</li></ul>]]></value></jobDescription></jobDescriptions></position></workzag-jobs>';
+    expect(req.extract(xml)).toBe('Your tasks\n\n- Ship');
+  });
+
+  it('builds the Workday detail URL from the external path', () => {
+    const req = descriptionRequest(ref('workday', 'draftkings.wd1/DraftKings', '/job/Boston/Analyst_JR1'));
+    expect(req.url).toBe('https://draftkings.wd1.myworkdayjobs.com/wday/cxs/draftkings/DraftKings/job/Boston/Analyst_JR1');
+    expect(req.extract(JSON.stringify({ jobPostingInfo: { jobDescription: '<p>Hi</p>' } }))).toBe('Hi');
+  });
+
+  it('sends Workable through the proxy', () => {
+    expect(descriptionRequest(ref('workable', 'nuvei', 'DF05')).proxied).toBe(true);
+  });
+
+  it('cuts the Breezy page to the description block', () => {
+    const req = descriptionRequest(ref('breezy', 'betclic-group', '1', 'https://betclic-group.breezy.hr/p/1'));
+    expect(req.url).toBe('https://betclic-group.breezy.hr/p/1');
+    expect(req.extract('<nav>Menu</nav><div class="description"><p>WE ARE BETCLIC</p></div><div class="apply">Apply</div>')).toBe('WE ARE BETCLIC');
+  });
+});
+
+describe('usableDescription', () => {
+  it('rejects stubs and caps very long pages', () => {
+    expect(usableDescription('too short')).toBeNull();
+    expect(usableDescription('x'.repeat(50_000))?.length).toBe(40_000);
+  });
+});

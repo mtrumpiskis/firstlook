@@ -41,6 +41,11 @@ export const configSchema = z.object({
   // Egress proxy for sources that block by IP (adapters with proxied: true).
   // Prod: socks5h://warp:1080, the WARP sidecar. Unset: everything goes direct.
   SCRAPER_PROXY_URL: z.preprocess(blankAsUnset, z.string().regex(/^(socks5h?|https?):\/\//).optional()),
+  // AI summaries in the job modal. Unset key: the modal shows no summary.
+  OPENAI_API_KEY: z.preprocess(blankAsUnset, z.string().min(20).optional()),
+  SUMMARY_MODEL: z.preprocess(blankAsUnset, z.string().default('gpt-6-luna')),
+  // New summaries per hour across all visitors (each is one paid model call).
+  SUMMARY_MAX_PER_HOUR: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(10_000).default(60)),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
