@@ -1,3 +1,4 @@
+import { likeLiteral } from './jobs.service.js';
 import { displayStatus, historyEntry, linkedinState, list, maltaMidnight } from './jobs.logic.js';
 
 describe('jobs logic', () => {
@@ -35,5 +36,12 @@ describe('jobs logic', () => {
     });
     expect(historyEntry('created', at, null).changes).toEqual([]);
     expect(historyEntry('changed', at, { junk: 'x' }).changes).toEqual([]);
+  });
+});
+
+describe('likeLiteral', () => {
+  it('escapes the LIKE wildcards and the escape character', () => {
+    expect(likeLiteral('100% remote_first \\ ok')).toBe('100\\% remote\\_first \\\\ ok');
+    expect(likeLiteral('CRM Manager')).toBe('CRM Manager');
   });
 });

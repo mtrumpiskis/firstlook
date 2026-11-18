@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findLogo, iconCandidates, imageType, imageWidth, type FetchBytes } from './icon.js';
-import { isPublicHttpUrl } from './logos.service.js';
+import { fetchPublicBytes, isPublicHttpUrl } from './logos.service.js';
 
 const png = (width: number, size = 200) => {
   const b = new Uint8Array(size);
@@ -93,5 +93,56 @@ describe('isPublicHttpUrl', () => {
     for (const u of ['http://localhost/a.png', 'http://127.0.0.1/a', 'http://[::1]/a', 'http://192.168.1.2/a', 'http://db:5432/', 'file:///etc/passwd', 'http://pi.local/a']) {
       expect(isPublicHttpUrl(u)).toBe(false);
     }
+  });
+});
+
+describe('fetchPublicBytes', () => {
+  const server = (routes: Record<string, () => Response>) => {
+    const asked: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      asked.push(url);
+      return routes[url]?.() ?? new Response('', { status: 404 });
+    }) as unknown as typeof fetch;
+    return { asked, fetchImpl };
+  };
+  const redirect = (location: string) => () => new Response(null, { status: 302, headers: { location } });
+
+  it('follows redirects between public hosts and reports the final URL', async () => {
+    const { fetchImpl } = server({
+      'https://example.com/': redirect('https://www.example.com/home'),
+      'https://www.example.com/home': redirect('/en'),
+      'https://www.example.com/en': () => new Response('hello', { headers: { 'content-type': 'text/html' } }),
+    });
+    const res = await fetchPublicBytes('https://example.com/', fetchImpl);
+    expect(res?.url).toBe('https://www.example.com/en');
+    expect(new TextDecoder().decode(res!.body)).toBe('hello');
+  });
+
+  it('never requests a private address a public page redirects to', async () => {
+    for (const target of ['http://127.0.0.1:5434/', 'http://192.168.1.1/admin', 'http://localhost/', 'file:///etc/passwd']) {
+      const { asked, fetchImpl } = server({ 'https://example.com/': redirect(target) });
+      expect(await fetchPublicBytes('https://example.com/', fetchImpl)).toBeNull();
+      expect(asked).toEqual(['https://example.com/']);
+    }
+  });
+
+  it('gives up on a redirect loop', async () => {
+    const { asked, fetchImpl } = server({ 'https://example.com/': redirect('https://example.com/') });
+    expect(await fetchPublicBytes('https://example.com/', fetchImpl)).toBeNull();
+    expect(asked).toHaveLength(6);
+  });
+
+  it('stops reading a body that is too large, with or without content-length', async () => {
+    const big = new Uint8Array(2 * 1024 * 1024 + 1);
+    const chunked = () => new Response(new ReadableStream({ start(c) { c.enqueue(big); c.close(); } }));
+    const declared = () => new Response('x', { headers: { 'content-length': String(big.length) } });
+    for (const route of [chunked, declared]) {
+      const { fetchImpl } = server({ 'https://example.com/big': route });
+      expect(await fetchPublicBytes('https://example.com/big', fetchImpl)).toBeNull();
+    }
+  });
+
+  it('returns null for an error status', async () => {
+    expect(await fetchPublicBytes('https://example.com/missing', server({}).fetchImpl)).toBeNull();
   });
 });

@@ -2,6 +2,16 @@
 // jobs a fetch just returned. Pure: the pipeline service applies the result.
 
 import type { RawJob } from '../collect/types.js';
+import { isGenericPosting } from './classify.js';
+
+/**
+ * A feed item worth storing: it has an id and a title, is a real role (not a
+ * talent pool), and links to a web page. The URL becomes the Apply link, so
+ * anything but http(s) from a third-party feed is refused.
+ */
+export function isCollectable(r: RawJob): boolean {
+  return Boolean(r.externalId && r.title) && /^https?:\/\//i.test(r.url ?? '') && !isGenericPosting(r.title);
+}
 
 /**
  * The fields a recruiter cares about: a change in any of them is an event.

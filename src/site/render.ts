@@ -3,7 +3,7 @@
 // inside structured data). Styles live in /styles.css: the CSP forbids inline.
 import type { JobCard, JobDetail } from '../jobs/jobs.service.js';
 import type { JobSummaryContent } from '../summaries/summary.js';
-import { companyPath, escapeHtml as e, jsonLd, SITE_URL, type Facet } from './seo.js';
+import { companyPath, escapeHtml as e, jsonLd, SITE_URL } from './seo.js';
 
 const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>';
 
@@ -272,7 +272,6 @@ export interface ListPageInput {
   pageSize: number;
   /** Path without ?page, for pager links. */
   basePath: string;
-  extra?: string;
   linkGroups: { title: string; links: LinkItem[] }[];
 }
 
@@ -286,7 +285,6 @@ export function listPage(input: ListPageInput, now = new Date()): string {
     ? `<div class="grid">${input.jobs.map((j) => jobCard(j, now)).join('\n')}</div>`
     : '<div class="empty">No open jobs here right now. New ones appear within the hour of being published.</div>';
   const body = `<p class="page-intro">${e(input.intro)}</p>
-${input.extra ?? ''}
 ${grid}
 ${pager}
 <div class="link-groups">${input.linkGroups.map((g) => linkList(g.title, g.links)).join('\n')}</div>`;
@@ -326,8 +324,4 @@ export function notFoundPage(path: string, links: LinkItem[]): string {
     'The link may be old, or the job may have been removed a while ago.',
     `<div class="link-groups">${linkList('Browse open jobs', links)}</div>`,
   );
-}
-
-export function facetLabelLinks(facets: { facet: Facet; href: string; count: number }[]): LinkItem[] {
-  return facets.map((f) => ({ label: f.facet.label, href: f.href, count: f.count }));
 }

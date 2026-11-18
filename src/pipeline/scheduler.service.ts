@@ -15,6 +15,7 @@ import { PipelineService } from './pipeline.service.js';
 @Injectable()
 export class CollectScheduler implements OnApplicationBootstrap {
   private readonly logger = new Logger(CollectScheduler.name);
+  private collecting = false;
 
   constructor(
     private readonly pipeline: PipelineService,
@@ -41,6 +42,13 @@ export class CollectScheduler implements OnApplicationBootstrap {
   }
 
   private async collect(reason: string) {
+    // A tick during a long run would repeat the backfills alongside the first
+    // ones, and the summary backfill would pay twice for the same jobs.
+    if (this.collecting) {
+      this.logger.warn(`Collection skipped (${reason}): the previous one is still going`);
+      return;
+    }
+    this.collecting = true;
     try {
       this.logger.log(`Collection started (${reason})`);
       await this.pipeline.runAll();
@@ -48,6 +56,8 @@ export class CollectScheduler implements OnApplicationBootstrap {
       await this.summaries.backfill();
     } catch (err) {
       this.logger.error(`Collection crashed: ${err instanceof Error ? err.stack : String(err)}`);
+    } finally {
+      this.collecting = false;
     }
   }
 }

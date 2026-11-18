@@ -25,7 +25,8 @@ export class SiteService {
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j.id AS id', 'j.title AS title', 'j.companyId AS "companyId"', 'c.name AS company'])
-      .where('j.hidden = false AND CAST(j.id AS text) LIKE :prefix', { prefix: `${prefix}%` })
+      // A range on the primary key: a LIKE on the id cast to text reads every row.
+      .where('j.hidden = false AND j.id BETWEEN :from AND :to', { from: `${prefix}-0000-0000-0000-000000000000`, to: `${prefix}-ffff-ffff-ffff-ffffffffffff` })
       .limit(10)
       .getRawMany<{ id: string; title: string; companyId: string; company: string }>();
     if (!rows.length) return null;
