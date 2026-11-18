@@ -18,6 +18,8 @@ export class Company {
   /** operator | supplier | platform | affiliate | payments | other */
   @Column({ type: 'text', default: 'other' }) segment: string;
   @Column({ type: 'text', array: true, default: '{}' }) hubs: string[];
+  /** Website domain (no scheme), used to find the company's logo. Null shows initials. */
+  @Column({ type: 'text', nullable: true }) domain: string | null;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }
 
@@ -143,6 +145,21 @@ export class JobSummary {
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
 }
 
+/**
+ * A company's cached logo, fetched from its own site on first request. A row
+ * with a null body records a failed lookup so it is not retried on every view.
+ */
+@Entity('company_logos')
+export class CompanyLogo {
+  @PrimaryColumn({ type: 'uuid' }) companyId: string;
+  /** The domain the logo was fetched for; a different company.domain means refetch. */
+  @Column({ type: 'text' }) domain: string;
+  @Column({ type: 'text', nullable: true }) contentType: string | null;
+  @Column({ type: 'bytea', nullable: true }) body: Buffer | null;
+  @Column({ type: 'text', nullable: true }) sourceUrl: string | null;
+  @Column({ type: 'timestamptz' }) fetchedAt: Date;
+}
+
 export const ENTITIES = [
   Company,
   Source,
@@ -153,4 +170,5 @@ export const ENTITIES = [
   Signup,
   ApiKey,
   JobSummary,
+  CompanyLogo,
 ];
