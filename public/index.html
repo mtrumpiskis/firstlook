@@ -89,6 +89,36 @@
     </div>
   </div>
 
+  <div class="overlay" id="job" hidden>
+    <article class="dialog job-dialog" role="dialog" aria-modal="true" aria-labelledby="job-title">
+      <div class="dialog-head">
+        <div class="job-head">
+          <div class="logo" id="job-logo" aria-hidden="true"></div>
+          <span class="tag" id="job-tag" hidden></span>
+        </div>
+        <button type="button" class="close" data-close aria-label="Close job">×</button>
+      </div>
+      <div>
+        <h2 id="job-title"></h2>
+        <div class="company" id="job-company"></div>
+      </div>
+      <p class="job-closed" id="job-closed" hidden>This job is no longer on the employer's site.</p>
+      <dl class="facts" id="job-facts"></dl>
+      <section id="job-history-box" hidden>
+        <div class="group-label">History</div>
+        <ol class="history" id="job-history"></ol>
+      </section>
+      <div class="nudge" id="job-nudge" hidden>
+        <span>Get new jobs like this in your inbox every morning.</span>
+        <button type="button" class="link-btn" id="job-signup">Sign up free</button>
+      </div>
+      <div class="dialog-foot job-foot">
+        <span class="fine">The full description is on the employer's page.</span>
+        <a class="btn btn-orange" id="job-apply" target="_blank" rel="noopener">View and apply ↗</a>
+      </div>
+    </article>
+  </div>
+
   <div class="overlay" id="signup" hidden>
     <form class="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby="signup-title" id="signup-form">
       <div class="dialog-head">
