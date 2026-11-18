@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
-import { displayStatus, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS } from './jobs.logic.js';
+import { displayStatus, historyEntry, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
 
 export interface JobQuery {
   q?: string;
@@ -32,6 +32,14 @@ export interface JobCard {
   firstSeenAt: string;
   linkedin: string;
   linkedinLagDays: number | null;
+}
+
+export interface JobDetail extends JobCard {
+  department: string;
+  postedAt: string | null;
+  lastSeenAt: string;
+  closed: boolean;
+  history: HistoryEntry[];
 }
 
 /** Families left out of the default "All" view (still reachable by pill or search). */
@@ -85,6 +93,27 @@ export class JobsService {
       family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: j.url,
       firstSeenAt: j.firstSeenAt.toISOString(), linkedin: li,
       linkedinLagDays: li === 'seen' && j.linkedinSeenAt ? Math.max(0, Math.round((j.linkedinSeenAt.getTime() - j.firstSeenAt.getTime()) / 86_400_000)) : null,
+    };
+  }
+
+  /** One job for the detail modal, with its change history. Hidden jobs do not exist. */
+  async detail(id: string, now = new Date()): Promise<JobDetail | null> {
+    const row = await this.db
+      .createQueryBuilder(Job, 'j')
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['j', 'c.name'])
+      .where('j.id = :id AND j.hidden = false', { id })
+      .getRawAndEntities();
+    const job = row.entities[0];
+    if (!job) return null;
+    const events = await this.db.getRepository(JobEvent).find({ where: { jobId: id }, order: { at: 'DESC', id: 'DESC' }, take: 20 });
+    return {
+      ...this.card(job, row.raw[0]?.c_name ?? '', now),
+      department: job.department,
+      postedAt: job.postedAt?.toISOString() ?? null,
+      lastSeenAt: job.lastSeenAt.toISOString(),
+      closed: job.removedAt !== null,
+      history: events.map((e) => historyEntry(e.type, e.at, e.changes)),
     };
   }
 

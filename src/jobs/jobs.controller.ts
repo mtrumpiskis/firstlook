@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { list } from './jobs.logic.js';
@@ -56,6 +56,19 @@ export class JobsController {
       limit,
     });
     return { ...result, offset, limit, signedIn, locked: !signedIn && result.matching > limit };
+  }
+
+  /**
+   * One job for the detail modal. Not gated: the apply link points at the
+   * employer's own public page, so hiding it would only annoy visitors.
+   * Sign-up is driven by the grid limit instead.
+   */
+  @Get('jobs/:id')
+  async detail(@Param('id') id: string) {
+    if (!z.uuid().safeParse(id).success) throw new NotFoundException();
+    const job = await this.jobs.detail(id);
+    if (!job) throw new NotFoundException();
+    return job;
   }
 
   @Get('summary')
