@@ -17,10 +17,21 @@ export interface FetchResult {
   jobs: RawJob[];
 }
 
-export type Fetcher = (url: string) => Promise<string>;
+/** A JSON POST; everything else is a GET. */
+export interface FetchInit {
+  method: 'POST';
+  body: string;
+}
+
+export type Fetcher = (url: string, init?: FetchInit) => Promise<string>;
 
 export interface Adapter {
   kind: string;
+  /**
+   * Sent through the scraper proxy when SCRAPER_PROXY_URL is set: for hosts
+   * that rate-limit or block by source IP.
+   */
+  proxied?: boolean;
   /** Reads every open job for a board key, following pagination. */
   fetch(key: string, get: Fetcher): Promise<FetchResult>;
 }

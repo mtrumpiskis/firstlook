@@ -5,7 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, MoreThan, type EntityManager } from 'typeorm';
 import { ADAPTERS } from '../collect/adapters/index.js';
-import { makeFetcher } from '../collect/http.js';
+import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel } from './classify.js';
@@ -38,12 +38,15 @@ export class PipelineService {
   private readonly logger = new Logger(PipelineService.name);
   private running: Promise<SourceRunResult[]> | null = null;
   private readonly fetcher: Fetcher;
+  private readonly proxiedFetcher: Fetcher | null;
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     config: ConfigService,
   ) {
     this.fetcher = makeFetcher(config.getOrThrow<string>('USER_AGENT'));
+    const proxy = config.get<string>('SCRAPER_PROXY_URL');
+    this.proxiedFetcher = proxy ? makeProxiedFetcher(proxy) : null;
   }
 
   get isRunning(): boolean {
@@ -114,7 +117,7 @@ export class PipelineService {
     const adapter = ADAPTERS[source.kind];
     try {
       if (!adapter) throw new Error(`No adapter for kind "${source.kind}"`);
-      const { body, jobs } = await adapter.fetch(source.key, this.fetcher);
+      const { body, jobs } = await adapter.fetch(source.key, (adapter.proxied && this.proxiedFetcher) || this.fetcher);
       result.fetched = jobs.length;
       await this.db.transaction(async (tx) => {
         await this.saveSnapshot(tx, source.id, body, jobs.length, now);

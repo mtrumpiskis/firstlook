@@ -183,6 +183,41 @@ export function parseBreezy(body: string): RawJob[] {
   });
 }
 
+/**
+ * Workday keys are "<tenant>.<wdN>/<site>", from the board URL
+ * https://draftkings.wd1.myworkdayjobs.com/DraftKings. The tenant is always
+ * the first label of the host.
+ */
+export function workdayBoard(key: string): { host: string; tenant: string; site: string } {
+  const m = /^([a-z0-9-]+)\.(wd\d+)\/([A-Za-z0-9_-]+)$/.exec(key);
+  if (!m) throw new Error(`Bad Workday key "${key}": expected "<tenant>.wdN/<site>"`);
+  return { host: `${m[1]}.${m[2]}.myworkdayjobs.com`, tenant: m[1], site: m[3] };
+}
+
+export function parseWorkday(body: string, key: string): RawJob[] {
+  const { host, site } = workdayBoard(key);
+  const data = JSON.parse(body) as { jobPostings?: any[] };
+  return (data.jobPostings ?? []).map((j) => {
+    const path = String(j.externalPath ?? '');
+    // "3 Locations" says nothing; the path's first segment names the primary
+    // office ("/job/SI---Ljubljana/Commercial-Manager_").
+    let location = clean(j.locationsText);
+    if (!location || /^\d+ Locations?$/i.test(location)) {
+      location = clean((path.split('/')[2] ?? '').split('---').map((p) => p.replace(/-/g, ' ')).join(' - '));
+    }
+    return {
+      externalId: path,
+      title: clean(j.title),
+      location: place(location),
+      remote: isRemote(j.remoteType, location),
+      department: '',
+      url: `https://${host}/en-US/${site}${path}`,
+      // postedOn is relative ("Posted 5 Days Ago"): first-seen time is better.
+      postedAt: null,
+    };
+  });
+}
+
 /** Lever keys are the board slug, prefixed "eu:" for boards on Lever's EU cluster. */
 export function leverUrl(key: string): string {
   const eu = key.startsWith('eu:');
@@ -221,7 +256,28 @@ export const ADAPTERS: Record<string, Adapter> = {
   breezy: single('breezy', (k) => `https://${enc(k)}.breezy.hr/json`, parseBreezy),
   pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
-  workable: single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable),
+  workable: { ...single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable), proxied: true },
+  workday: {
+    kind: 'workday',
+    async fetch(key, get) {
+      // 20 per page is the API maximum. `total` is only filled on the first
+      // page, so stop on a short page; 50 pages is a safety net.
+      const { host, tenant, site } = workdayBoard(key);
+      const bodies: string[] = [];
+      const jobs: RawJob[] = [];
+      for (let page = 0; page < 50; page++) {
+        const body = await get(`https://${host}/wday/cxs/${tenant}/${site}/jobs`, {
+          method: 'POST',
+          body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: page * 20, searchText: '' }),
+        });
+        bodies.push(body);
+        const batch = parseWorkday(body, key);
+        jobs.push(...batch);
+        if (batch.length < 20) break;
+      }
+      return { body: bodies.join('\n'), jobs };
+    },
+  },
   smartrecruiters: {
     kind: 'smartrecruiters',
     async fetch(key, get) {
