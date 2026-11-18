@@ -131,7 +131,7 @@ ${body}
     <div class="wrap footer-row">
       <section>
         <h2>firstlook</h2>
-        <p>Every new iGaming job, the moment it appears. Collected every hour from the employers' own career pages. <a href="/">Search all jobs</a>.</p>
+        <p>Every new iGaming job, the moment it appears. Collected every hour from the employers' own career pages. <a href="/">Search all jobs</a> · <a href="/#contact">Contact us</a>.</p>
       </section>
       <section>
         <h2>Browse</h2>
@@ -140,6 +140,7 @@ ${body}
     </div>
   </footer>
   <script src="/site.js" type="module"></script>
+  <script src="/contact.js" type="module"></script>
 </body>
 </html>
 `;
