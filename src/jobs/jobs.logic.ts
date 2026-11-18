@@ -48,7 +48,11 @@ export interface HistoryEntry {
 
 const FIELD_LABELS: Record<string, string> = { title: 'Title', region: 'Location', remote: 'Remote', department: 'Department', level: 'Level' };
 
-const show = (v: unknown) => (typeof v === 'boolean' ? (v ? 'yes' : 'no') : v === null || v === undefined || v === '' ? '(none)' : String(v));
+function show(v: unknown): string {
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (v === null || v === undefined || v === '') return '(none)';
+  return typeof v === 'object' ? JSON.stringify(v) : String(v as string | number);
+}
 
 /** A job event as the detail modal shows it. `changes` holds [before, after] per tracked field. */
 export function historyEntry(type: string, at: Date, changes: Record<string, unknown> | null): HistoryEntry {
