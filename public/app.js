@@ -308,7 +308,6 @@ function renderSummary(result) {
     summaryList('Nice to have', s.niceToHave),
     summaryList('Benefits', s.benefits),
   ].filter(Boolean));
-  fine.textContent = 'Summary written by AI from the employer\'s ad. Check the details there before applying.';
 }
 
 let jobRequest = 0;
