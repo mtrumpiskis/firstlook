@@ -1,0 +1,99 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { Company, Job, JobSummary } from '../entities/index.js';
+import type { JobSummaryContent } from '../summaries/summary.js';
+import { jobPath, SHORT_ID_LENGTH } from './seo.js';
+
+export interface FacetCount { family: string; region: string; count: number; newest: Date }
+export interface CompanyCount { id: string; slug: string; name: string; segment: string; count: number; newest: Date | null }
+export interface SitemapJob { id: string; title: string; company: string; lastEventAt: Date }
+
+/** Database reads behind the server-rendered pages. Open, visible jobs only unless stated. */
+@Injectable()
+export class SiteService {
+  constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  private open() {
+    return this.db.createQueryBuilder(Job, 'j').where('j.removedAt IS NULL AND j.hidden = false');
+  }
+
+  /** The job a /jobs/<slug> URL points at (open or closed, never hidden), with its canonical path. */
+  async findJob(slug: string, prefix: string): Promise<{ id: string; companyId: string; path: string } | null> {
+    if (prefix.length !== SHORT_ID_LENGTH) return null;
+    const rows = await this.db
+      .createQueryBuilder(Job, 'j')
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['j.id AS id', 'j.title AS title', 'j.companyId AS "companyId"', 'c.name AS company'])
+      .where('j.hidden = false AND CAST(j.id AS text) LIKE :prefix', { prefix: `${prefix}%` })
+      .limit(10)
+      .getRawMany<{ id: string; title: string; companyId: string; company: string }>();
+    if (!rows.length) return null;
+    const withPaths = rows.map((r) => ({ id: r.id, companyId: r.companyId, path: jobPath(r) }));
+    return withPaths.find((r) => r.path === `/jobs/${slug}`) ?? withPaths[0];
+  }
+
+  /** Open jobs per family and region, for landing pages, link lists and the sitemap. */
+  async facetCounts(): Promise<FacetCount[]> {
+    const rows = await this.open()
+      .select('j.family', 'family')
+      .addSelect('j.region', 'region')
+      .addSelect('COUNT(*)::int', 'count')
+      .addSelect('MAX(j.firstSeenAt)', 'newest')
+      .groupBy('j.family')
+      .addGroupBy('j.region')
+      .getRawMany<{ family: string; region: string; count: number; newest: Date | string }>();
+    return rows.map((r) => ({ ...r, newest: new Date(r.newest) }));
+  }
+
+  /** Every company with its open-job count (zero included), biggest first. */
+  async companies(): Promise<CompanyCount[]> {
+    const rows = await this.db
+      .createQueryBuilder(Company, 'c')
+      .leftJoin(Job, 'j', 'j.companyId = c.id AND j.removedAt IS NULL AND j.hidden = false')
+      .select(['c.id AS id', 'c.slug AS slug', 'c.name AS name', 'c.segment AS segment'])
+      .addSelect('COUNT(j.id)::int', 'count')
+      .addSelect('MAX(j.firstSeenAt)', 'newest')
+      .groupBy('c.id')
+      .orderBy('count', 'DESC')
+      .addOrderBy('c.name')
+      .getRawMany<Omit<CompanyCount, 'newest'> & { newest: Date | string | null }>();
+    return rows.map((r) => ({ ...r, newest: r.newest ? new Date(r.newest) : null }));
+  }
+
+  /** Companies hiring most for a family and/or region filter. */
+  async topCompanies(filter: { family?: string; region?: string; hiddenFamilies?: string[] }, limit: number): Promise<{ name: string; slug: string; count: number }[]> {
+    const qb = this.open()
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['c.name AS name', 'c.slug AS slug'])
+      .addSelect('COUNT(*)::int', 'count');
+    if (filter.family) qb.andWhere('j.family = :family', { family: filter.family });
+    else if (filter.hiddenFamilies?.length) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: filter.hiddenFamilies });
+    if (filter.region) qb.andWhere('j.region = :region', { region: filter.region });
+    return qb.groupBy('c.id').orderBy('count', 'DESC').addOrderBy('c.name').limit(limit).getRawMany();
+  }
+
+  /** Open jobs of one company per region. */
+  async companyRegions(companyId: string): Promise<{ region: string; count: number }[]> {
+    return this.open()
+      .andWhere('j.companyId = :companyId', { companyId })
+      .select('j.region', 'region')
+      .addSelect('COUNT(*)::int', 'count')
+      .groupBy('j.region')
+      .orderBy('count', 'DESC')
+      .getRawMany();
+  }
+
+  async summary(jobId: string): Promise<JobSummaryContent | null> {
+    const row = await this.db.getRepository(JobSummary).findOne({ where: { jobId }, select: { jobId: true, summary: true } });
+    return (row?.summary as JobSummaryContent | undefined) ?? null;
+  }
+
+  async sitemapJobs(): Promise<SitemapJob[]> {
+    return this.open()
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['j.id AS id', 'j.title AS title', 'c.name AS company', 'j.lastEventAt AS "lastEventAt"'])
+      .orderBy('j.firstSeenAt', 'DESC')
+      .getRawMany();
+  }
+}
