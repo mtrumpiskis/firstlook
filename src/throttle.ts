@@ -6,6 +6,8 @@
 export const DEFAULT_LIMIT = { ttl: 60_000, limit: 300 };
 /** POST /api/signups writes a row per new email: a handful per visitor is plenty. */
 export const SIGNUP_LIMIT = { default: { ttl: 10 * 60_000, limit: 5 } };
+/** POST /api/contact writes a row per message: a few per visitor is plenty. */
+export const CONTACT_LIMIT = { default: { ttl: 10 * 60_000, limit: 5 } };
 /** GET /api/jobs/:id/summary may start a model call: one person reads a few jobs a minute. */
 export const SUMMARY_LIMIT = { default: { ttl: 60_000, limit: 30 } };
 /** A grid of 48 cards loads 48 logos at once, and infinite scroll loads more. */

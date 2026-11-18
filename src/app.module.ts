@@ -8,6 +8,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { validateConfig, type AppConfig } from './config.js';
 import { dataSourceOptions } from './database/options.js';
+import { ContactModule } from './contact/contact.module.js';
 import { HealthController } from './health.controller.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LogosModule } from './logos/logos.module.js';
@@ -47,6 +48,7 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     LogosModule,
     FirstlookMcpModule,
     SiteModule,
+    ContactModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
