@@ -29,10 +29,6 @@ export const configSchema = z.object({
   DB_SYNCHRONIZE: bool(true),
   COLLECT_CRON: z.preprocess(blankAsUnset, z.string().default('0 * * * *')),
   COLLECT_ON_BOOT: bool(false),
-  PUBLIC_JOB_LIMIT: z.preprocess(
-    blankAsUnset,
-    z.coerce.number().int().min(1).max(100).default(12),
-  ),
   ADMIN_MCP_KEY: z.preprocess(blankAsUnset, z.string().min(24).optional()),
   USER_AGENT: z.preprocess(
     blankAsUnset,
@@ -45,6 +41,8 @@ export const configSchema = z.object({
   OPENAI_API_KEY: z.preprocess(blankAsUnset, z.string().min(20).optional()),
   // A cheap tier is plenty for summarising one job ad (~$0.001 each).
   SUMMARY_MODEL: z.preprocess(blankAsUnset, z.string().default('gpt-5.6-luna')),
+  // Job descriptions fetched after each hourly collection (job pages need them).
+  DESCRIPTION_FETCH_PER_RUN: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(5_000).default(200)),
   // New summaries per hour across all visitors (each is one paid model call).
   SUMMARY_MAX_PER_HOUR: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(10_000).default(60)),
 });

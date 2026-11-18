@@ -11,6 +11,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { LogosModule } from './logos/logos.module.js';
 import { FirstlookMcpModule } from './mcp/firstlook-mcp.module.js';
 import { PipelineModule } from './pipeline/pipeline.module.js';
+import { SiteModule } from './site/site.module.js';
 
 @Module({
   imports: [
@@ -31,7 +32,8 @@ import { PipelineModule } from './pipeline/pipeline.module.js';
     // The public website: plain HTML/CSS/JS in public/, no build step.
     ServeStaticModule.forRoot({
       rootPath: join(import.meta.dirname, '..', 'public'),
-      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}'],
+      // Server-rendered pages (src/site) are excluded so they reach their controller.
+      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml'],
       // /about serves about.html.
       serveStaticOptions: { extensions: ['html'] },
     }),
@@ -39,6 +41,7 @@ import { PipelineModule } from './pipeline/pipeline.module.js';
     JobsModule,
     LogosModule,
     FirstlookMcpModule,
+    SiteModule,
   ],
   controllers: [HealthController],
 })
