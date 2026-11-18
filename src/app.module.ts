@@ -8,6 +8,7 @@ import { validateConfig, type AppConfig } from './config.js';
 import { dataSourceOptions } from './database/options.js';
 import { HealthController } from './health.controller.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { LogosModule } from './logos/logos.module.js';
 import { FirstlookMcpModule } from './mcp/firstlook-mcp.module.js';
 import { PipelineModule } from './pipeline/pipeline.module.js';
 
@@ -36,6 +37,7 @@ import { PipelineModule } from './pipeline/pipeline.module.js';
     }),
     PipelineModule,
     JobsModule,
+    LogosModule,
     FirstlookMcpModule,
   ],
   controllers: [HealthController],

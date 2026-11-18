@@ -10,6 +10,7 @@ export interface AddSourceInput {
   slug?: string;
   segment?: string;
   hubs?: string[];
+  domain?: string;
   kind: string;
   key: string;
 }
@@ -25,7 +26,7 @@ export class WatchlistService {
     let added = 0;
     for (const entry of WATCHLIST) {
       for (const s of entry.sources) {
-        const isNew = await this.addSource({ company: entry.name, slug: entry.slug, segment: entry.segment, hubs: entry.hubs, ...s });
+        const isNew = await this.addSource({ company: entry.name, slug: entry.slug, segment: entry.segment, hubs: entry.hubs, domain: entry.domain, ...s });
         if (isNew) added++;
       }
     }
@@ -39,7 +40,9 @@ export class WatchlistService {
     const companies = this.db.getRepository(Company);
     let company = await companies.findOne({ where: { slug } });
     if (!company) {
-      company = await companies.save(companies.create({ name: input.company, slug, segment: input.segment ?? 'other', hubs: input.hubs ?? [] }));
+      company = await companies.save(companies.create({ name: input.company, slug, segment: input.segment ?? 'other', hubs: input.hubs ?? [], domain: input.domain ?? null }));
+    } else if (input.domain && company.domain !== input.domain) {
+      await companies.update(company.id, { domain: input.domain });
     }
     const sources = this.db.getRepository(Source);
     const existing = await sources.findOne({ where: { kind: input.kind, key: input.key } });
