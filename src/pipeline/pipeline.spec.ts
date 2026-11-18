@@ -1,4 +1,4 @@
-import { classifyFamily, classifyLevel } from './classify.js';
+import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import { diffJobs, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
 import { fingerprint, regionFor } from './location.js';
 
@@ -124,5 +124,48 @@ describe('diffJobs', () => {
     expect(removalsLookSafe(50, 0)).toBe(false);
     expect(removalsLookSafe(50, 9)).toBe(false);
     expect(removalsLookSafe(50, 10)).toBe(true);
+  });
+});
+
+describe('isGenericPosting', () => {
+  it.each([
+    'Future Opportunities',
+    'Talent Pool–Future Opportunities',
+    'Open Application - Malta F/M',
+    'General Applications',
+    'General Application for Game Presenter & Shuffler Roles - Malta Studios',
+    'Join our Talent Pool – Software Engineering',
+    'Join our Talent Community!',
+    'JOIN THE PROPHETX TALENT NETWORK',
+    'Sales / Commercial / Customer Success - Talent Pool',
+    'Expression of Interest',
+    'Express your interest speculatively',
+    'Register With Us',
+    'Send Us Your Resume!',
+    'Join Us 2026',
+    'Open candidacy',
+    'Spontaneous Application',
+    'Initiativbewerbung (m/w/d)',
+    'Candidature spontanée',
+    "Don\u2019t see the right role?",
+    'Open Day: Risk | Fraud | AML | Responsible Gambling | Financial Crime Opportunities',
+  ])('hides %s', (title) => {
+    expect(isGenericPosting(title)).toBe(true);
+  });
+
+  it.each([
+    'HR Generalist',
+    'Assistant General Counsel – Interactive',
+    'General Assistant',
+    'Senior Application Security Engineer',
+    'Database Administrator',
+    'Finance Applications Specialist',
+    'Early Career Opportunities: Technology & Product',
+    'Technical Sourcer (Seasonal-to-Perm Opportunity) - Engineering',
+    'Talent Acquisition Partner',
+    'Cashier? Earn Up to $23/hr (Tips) On Camera – No Register, No Lines – Atlantic City',
+    'Product Director - Mobile Application F/M',
+  ])('keeps %s', (title) => {
+    expect(isGenericPosting(title)).toBe(false);
   });
 });
