@@ -31,7 +31,7 @@ export const configSchema = z.object({
   COLLECT_ON_BOOT: bool(false),
   PUBLIC_JOB_LIMIT: z.preprocess(
     blankAsUnset,
-    z.coerce.number().int().min(1).max(100).default(10),
+    z.coerce.number().int().min(1).max(100).default(12),
   ),
   ADMIN_MCP_KEY: z.preprocess(blankAsUnset, z.string().min(24).optional()),
   USER_AGENT: z.preprocess(

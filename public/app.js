@@ -5,6 +5,8 @@
 const TOKEN_KEY = 'firstlook.token';
 const LEVELS = ['Junior', 'Mid', 'Senior', 'Lead'];
 const STATUSES = ['New', 'Changed', 'Reposted'];
+// iGaming hubs first in the Location filter; the rest by number of jobs.
+const HUBS = ['Malta', 'Cyprus', 'Gibraltar', 'Isle of Man', 'Remote'];
 const SINCE = [['today', 'Today'], ['7d', 'Last 7 days'], ['any', 'Any time']];
 
 const state = {
@@ -85,7 +87,8 @@ function setFamily(name) {
 // ---------- filters dialog ----------
 
 function renderFilterGroups() {
-  const regions = (state.summary?.regions ?? []).map((r) => r.name).filter((r) => r !== 'Other');
+  const names = (state.summary?.regions ?? []).map((r) => r.name).filter((r) => r !== 'Other');
+  const regions = [...HUBS.filter((h) => names.includes(h)), ...names.filter((n) => !HUBS.includes(n))];
   const groups = [
     ['Level', LEVELS, state.levels],
     ['Location', regions, state.regions],
@@ -203,11 +206,13 @@ function openDialog(id) {
   lastFocus = document.activeElement;
   const overlay = $(id);
   overlay.hidden = false;
+  document.body.classList.add('dialog-open');
   overlay.querySelector('input, button:not(.close)')?.focus();
-  if (id === 'filters') $('show-btn').textContent = state.last ? `Show ${state.last.matching} jobs` : 'Show jobs';
+  if (id === 'filters') $('show-btn').textContent = state.last ? `Show ${state.last.matching.toLocaleString('en-GB')} jobs` : 'Show jobs';
 }
 function closeDialog(overlay) {
   overlay.hidden = true;
+  document.body.classList.remove('dialog-open');
   lastFocus?.focus?.();
 }
 document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openDialog(b.dataset.open)));

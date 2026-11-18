@@ -34,3 +34,18 @@ export function toDate(value: unknown): Date | null {
 export function clean(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
+
+/**
+ * Tidies a location: drops empty parts ("Kyiv, , Ukraine") and a part that
+ * repeats the one before it ("Tbilisi, Tbilisi, Georgia").
+ */
+export function place(value: unknown): string {
+  return clean(value)
+    .split('/')
+    .map((segment) => {
+      const parts = segment.split(',').map((p) => p.trim()).filter(Boolean);
+      return parts.filter((p, i) => i === 0 || p.toLowerCase() !== parts[i - 1].toLowerCase()).join(', ');
+    })
+    .filter(Boolean)
+    .join(' / ');
+}

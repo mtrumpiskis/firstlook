@@ -1,5 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
-import { clean, toDate, type Adapter, type RawJob } from '../types.js';
+import { clean, place, toDate, type Adapter, type RawJob } from '../types.js';
 
 const enc = encodeURIComponent;
 const isRemote = (...texts: unknown[]) =>
@@ -13,7 +13,7 @@ export function parseGreenhouse(body: string, key: string): RawJob[] {
   return (data.jobs ?? []).map((j) => ({
     externalId: String(j.id),
     title: clean(j.title),
-    location: clean(j.location?.name),
+    location: place(j.location?.name),
     remote: isRemote(j.location?.name),
     department: '',
     url: j.absolute_url ?? `https://job-boards.greenhouse.io/${key}/jobs/${j.id}`,
@@ -27,7 +27,7 @@ export function parseLever(body: string): RawJob[] {
   return data.map((j) => ({
     externalId: String(j.id),
     title: clean(j.text),
-    location: clean(j.categories?.location),
+    location: place(j.categories?.location),
     remote: j.workplaceType === 'remote' || isRemote(j.categories?.location),
     department: clean(j.categories?.department ?? j.categories?.team),
     url: j.hostedUrl,
@@ -42,7 +42,7 @@ export function parseAshby(body: string): RawJob[] {
     .map((j) => ({
       externalId: String(j.id),
       title: clean(j.title),
-      location: clean(j.location),
+      location: place(j.location),
       remote: j.workplaceType === 'Remote' || (j.isRemote === true && j.workplaceType !== 'Hybrid'),
       department: clean(j.department ?? j.team),
       url: j.jobUrl,
@@ -55,7 +55,7 @@ export function parseSmartRecruiters(body: string, key: string): RawJob[] {
   return (data.content ?? []).map((j) => ({
     externalId: String(j.id),
     title: clean(j.name),
-    location: clean(j.location?.fullLocation ?? [j.location?.city, j.location?.country].filter(Boolean).join(', ')),
+    location: place(j.location?.fullLocation ?? [j.location?.city, j.location?.country].filter(Boolean).join(', ')),
     remote: j.location?.remote === true,
     department: clean(j.department?.label ?? j.function?.label),
     url: `https://jobs.smartrecruiters.com/${key}/${j.id}`,
@@ -68,7 +68,7 @@ export function parseRecruitee(body: string): RawJob[] {
   return (data.offers ?? []).map((j) => ({
     externalId: String(j.id),
     title: clean(j.title),
-    location: clean(j.location ?? [j.city, j.country].filter(Boolean).join(', ')),
+    location: place(j.location ?? [j.city, j.country].filter(Boolean).join(', ')),
     remote: j.remote === true,
     department: clean(j.department),
     url: j.careers_url,
@@ -83,7 +83,7 @@ export function parsePersonio(body: string, key: string): RawJob[] {
   return (data['workzag-jobs']?.position ?? []).map((j) => ({
     externalId: String(j.id),
     title: clean(j.name),
-    location: clean(j.office),
+    location: place(j.office),
     remote: isRemote(j.office),
     department: clean(j.department),
     url: `https://${key}.jobs.personio.de/job/${j.id}`,
@@ -95,7 +95,7 @@ export function parseTeamtailor(body: string): RawJob[] {
   const data = xml.parse(body) as { rss?: { channel?: { item?: any[] } } };
   return (data.rss?.channel?.item ?? []).map((j) => {
     const locs: any[] = j.locations?.location ?? [];
-    const location = locs.map((l) => clean(l.name)).filter(Boolean).join(' / ');
+    const location = place(locs.map((l) => clean(l.name)).filter(Boolean).join(' / '));
     return {
       externalId: String(j.guid),
       title: clean(j.title),
@@ -120,7 +120,7 @@ export function parseWorkable(body: string, key: string): RawJob[] {
     return {
       externalId: String(j.shortcode ?? j.code ?? j.url),
       title: clean(j.title),
-      location: clean(loc),
+      location: place(loc),
       remote: j.telecommuting === true,
       department: clean(j.department),
       url: j.url ?? `https://apply.workable.com/${key}/j/${j.shortcode}/`,
