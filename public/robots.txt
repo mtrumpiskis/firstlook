@@ -1,0 +1,5 @@
+# The job list is loaded from /api, so crawlers must be able to fetch it.
+User-agent: *
+Disallow: /mcp
+
+Sitemap: https://firstlook.jobs/sitemap.xml
