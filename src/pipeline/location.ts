@@ -1,37 +1,116 @@
 // Maps a free-text location to one of the regions the website filters on.
-// iGaming hubs first; anything else falls back to the country-level bucket or
-// "Other". A job listing several places gets the first hub it mentions.
+// The site covers Europe only: every European country we see gets its own
+// region, everything else lands in a broad non-European bucket that is
+// collected (the archive keeps it) but never shown. A job listing several
+// places gets the first European one it mentions, so "London / New York" is
+// UK and stays visible.
 
-const REGION_RULES: [string, RegExp][] = [
-  ['Malta', /\b(malta|st\.? julian'?s|san [gġ]iljan|sliema|g[zż]ira|ta'? ?xbiex|birkirkara|msida|san gwann|valletta|mriehel|swieqi|pembroke|mosta|qormi|floriana|iklin|paceville|marsa)\b/i],
-  ['Cyprus', /\b(cyprus|limassol|nicosia|larnaca|paphos)\b/i],
-  ['Gibraltar', /\bgibraltar\b/i],
-  ['Isle of Man', /\b(isle of man|douglas)\b/i],
-  ['Bulgaria', /\b(bulgaria|sofia|plovdiv|varna)\b/i],
-  ['Spain', /\b(spain|barcelona|madrid|m[aá]laga|valencia|seville)\b/i],
-  ['Greece', /\b(greece|athens|thessaloniki)\b/i],
-  ['UK', /\b(united kingdom|uk|england|london|leeds|manchester|stoke|nottingham|edinburgh|glasgow|belfast)\b/i],
-  ['Sweden', /\b(sweden|stockholm|malm[oö]|gothenburg|g[oö]teborg)\b/i],
-  ['Serbia', /\b(serbia|belgrade|beograd|novi sad)\b/i],
-  ['Poland', /\b(poland|warsaw|warszawa|krak[oó]w|pozna[nń]|wroc[lł]aw|gda[nń]sk)\b/i],
-  ['Germany', /\b(germany|deutschland|berlin|munich|m[uü]nchen|hamburg|duisburg|cologne|k[oö]ln|frankfurt)\b/i],
-  ['Estonia', /\b(estonia|tallinn|tartu)\b/i],
-  ['Ukraine', /\b(ukraine|kyiv|kiev|lviv|kharkiv)\b/i],
-  ['Georgia', /\b(tbilisi|batumi)\b/i],
-  ['Armenia', /\b(armenia|yerevan)\b/i],
-  ['North America', /\b(usa|united states|canada|toronto|new york|new jersey|las vegas|chicago|ontario|pennsylvania|michigan)\b/i],
+interface RegionRule {
+  name: string;
+  /** Case-insensitive names, plus case-sensitive codes ("US", ", MA") that would otherwise match ordinary words. */
+  re: RegExp[];
+  europe: boolean;
+  /** ISO 3166-1 alpha-2, when the region is one country. */
+  iso?: string;
+}
+
+/** Whole words, accent-aware: a plain \\b treats "ö" or "á" as a word break, so "Malmö" or "Bogotá" would never match. */
+const w = (alternatives: string) => new RegExp(`(?<!\\p{L})(?:${alternatives})(?!\\p{L})`, 'iu');
+
+const eu = (name: string, iso: string, ...re: RegExp[]): RegionRule => ({ name, re, europe: true, iso });
+const away = (name: string, ...re: RegExp[]): RegionRule => ({ name, re, europe: false });
+
+// US state codes after a comma ("Boston, MA"). DE, MT, AL and IN are left out:
+// they are also Germany, Malta, Albania and India.
+const US_STATES = 'AK|AZ|AR|CA|CO|CT|FL|GA|HI|ID|IL|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC';
+
+const RULES: RegionRule[] = [
+  eu('Malta', 'MT', w(String.raw`malta|st\.? julian'?s|san [gġ]iljan|sliema|g[zż]ira|ta'? ?xbiex|birkirkara|msida|san gwann|valletta|mriehel|swieqi|pembroke|mosta|qormi|floriana|iklin|paceville|marsa|piet[aà]`)),
+  eu('Cyprus', 'CY', w(String.raw`cyprus|limassol|nicosia|larnaca|paphos`)),
+  eu('Gibraltar', 'GI', w('gibraltar')),
+  eu('Isle of Man', 'IM', w(String.raw`isle of man|douglas`)),
+  eu('Bulgaria', 'BG', w(String.raw`bulgaria|sofia|plovdiv|varna`)),
+  eu('Spain', 'ES', w(String.raw`spain|españa|barcelona|madrid|m[aá]laga|marbella|valencia|seville|sevilla|murcia|palma`)),
+  eu('Greece', 'GR', w(String.raw`greece|athens|thessaloniki`)),
+  eu('UK', 'GB', w(String.raw`united kingdom|uk|great britain|northern ireland|england|scotland|(?<!south )wales|london|leeds|manchester|stoke|nottingham|edinburgh|glasgow|belfast|birmingham|bristol|sheffield|newcastle|liverpool|cardiff|brighton|oxford`)),
+  eu('Ireland', 'IE', w(String.raw`(?<!northern )ireland|dublin|cork|galway|limerick|dundalk`), /, IE\b/),
+  eu('Sweden', 'SE', w(String.raw`sweden|stockholm|malm[oö]|gothenburg|g[oö]teborg`)),
+  eu('Denmark', 'DK', w(String.raw`denmark|copenhagen|k[oø]benhavn|aarhus`)),
+  eu('Norway', 'NO', w(String.raw`norway|oslo|bergen`)),
+  eu('Finland', 'FI', w(String.raw`finland|helsinki|tampere|espoo`)),
+  eu('Estonia', 'EE', w(String.raw`estonia|tallinn|tartu`)),
+  eu('Latvia', 'LV', w(String.raw`latvia|riga`)),
+  eu('Lithuania', 'LT', w(String.raw`lithuania|vilnius|kaunas`)),
+  eu('Poland', 'PL', w(String.raw`poland|warsaw|warszawa|krak[oó]w|pozna[nń]|wroc[lł]aw|gda[nń]sk|katowice|[lł][oó]d[zź]`)),
+  eu('Germany', 'DE', w(String.raw`germany|deutschland|berlin|munich|m[uü]nchen|hamburg|duisburg|cologne|k[oö]ln|frankfurt|d[uü]sseldorf|stuttgart|leipzig|eschborn|b[oö]blingen|coburg`)),
+  eu('Austria', 'AT', w(String.raw`austria|[oö]sterreich|vienna|wien|graz|linz|salzburg|innsbruck`)),
+  eu('Switzerland', 'CH', w(String.raw`switzerland|schweiz|zurich|z[uü]rich|geneva|gen[eè]ve|basel|lausanne|zug`)),
+  eu('Netherlands', 'NL', w(String.raw`netherlands|holland|amsterdam|rotterdam|the hague|utrecht|eindhoven`)),
+  eu('Belgium', 'BE', w(String.raw`belgium|brussels|bruxelles|antwerp|ghent`)),
+  eu('Luxembourg', 'LU', w('luxembourg')),
+  eu('France', 'FR', w(String.raw`france|paris|bordeaux|lyon|marseille|toulouse|lille|nantes`)),
+  eu('Italy', 'IT', w(String.raw`italy|italia|rome|roma|milan|milano|turin|torino|naples|bologna|florence`)),
+  eu('Portugal', 'PT', w(String.raw`portugal|lisbon|lisboa|porto`)),
+  eu('Czechia', 'CZ', w(String.raw`czechia|czech republic|prague|praha|brno`)),
+  eu('Slovakia', 'SK', w(String.raw`slovakia|bratislava|ko[sš]ice`)),
+  eu('Hungary', 'HU', w(String.raw`hungary|budapest|debrecen|szeged`)),
+  eu('Romania', 'RO', w(String.raw`romania|bucharest|bucure[sș]ti|cluj|ia[sș]i|timi[sș]oara`)),
+  eu('Slovenia', 'SI', w(String.raw`slovenia|ljubljana|maribor`), /\bSI - /),
+  eu('Croatia', 'HR', w(String.raw`croatia|zagreb|rijeka`)),
+  eu('Bosnia', 'BA', w(String.raw`bosnia|sarajevo|mostar|banja luka`)),
+  eu('Serbia', 'RS', w(String.raw`serbia|belgrade|beograd|novi sad|ni[sš]`)),
+  eu('Montenegro', 'ME', w(String.raw`montenegro|podgorica`)),
+  eu('North Macedonia', 'MK', w(String.raw`macedonia|skopje`)),
+  eu('Albania', 'AL', w(String.raw`albania|tirana`)),
+  eu('Moldova', 'MD', w(String.raw`moldova|chi[sș]in[aă]u`)),
+  eu('Ukraine', 'UA', w(String.raw`ukraine|kyiv|kiev|lviv|kharkiv|dnipro|odesa`)),
+  eu('Georgia', 'GE', w(String.raw`t'?bilisi|batumi`)),
+  eu('Armenia', 'AM', w(String.raw`armenia|yerevan`)),
+  away('North America', w(String.raw`united states|usa|canada|toronto|vancouver|montreal|ontario|new york|new jersey|las vegas|chicago|pennsylvania|michigan|boston|san francisco|los angeles|miami|atlanta|denver|austin|seattle|philadelphia|tulsa|scottsdale|calgary|burnaby|ohio|texas|florida|california|nevada|arizona|colorado|illinois|massachusetts|virginia|tennessee|north carolina|oklahoma|oregon|indiana|kentucky|louisiana|maryland|minnesota|missouri|wisconsin|connecticut|iowa|alabama|alaska|arkansas|hawaii|idaho|kansas|mississippi|montana|nebraska|new hampshire|new mexico|north dakota|south carolina|south dakota|utah|vermont|west virginia|wyoming|rhode island|washington,? dc`), new RegExp(`\\b(US|USA)\\b|, (${US_STATES})\\b`)),
+  away('Latin America', w(String.raw`latam|latin america|mexico|colombia|medell[ií]n|bogot[aá]|argentina|buenos aires|brazil|brasil|s[aã]o paulo|rio de janeiro|peru|lima|chile|santiago|uruguay|montevideo|costa rica|panama|tijuana|aguascalientes`)),
+  away('Asia-Pacific', w(String.raw`apac|asia|india|noida|gurugram|gurgaon|bangalore|bengaluru|hyderabad|pune|mumbai|chennai|delhi|philippines|manila|singapore|hong kong|japan|tokyo|china|taiwan|vietnam|thailand|bangkok|chiang mai|malaysia|kuala lumpur|australia|sydney|melbourne|brisbane|perth|nsw|new zealand|auckland`), /, (AU|NZ)\b/),
+  away('Africa', w(String.raw`africa|johannesburg|cape town|durban|pretoria|nigeria|lagos|kenya|nairobi|egypt|cairo|morocco|abidjan|ivoire`)),
+  away('Middle East', w(String.raw`israel|tel aviv|dubai|abu dhabi|uae|united arab emirates|saudi|qatar|doha`)),
 ];
 
-const REMOTE = /\b(remote|anywhere|work from home|home[- ]based|distributed)\b/i;
+const REMOTE = w(String.raw`remote|anywhere|work from home|home[- ]based|distributed`);
+
+/** Regions the site covers: one per European country, plus Remote. */
+export const EUROPEAN_REGIONS: { name: string; iso: string }[] = RULES.filter((r) => r.europe).map((r) => ({ name: r.name, iso: r.iso! }));
+
+/** Regions collected but never shown: the site is Europe-only. */
+export const OUTSIDE_EUROPE: string[] = RULES.filter((r) => !r.europe).map((r) => r.name);
+
+export const isShownRegion = (region: string) => !OUTSIDE_EUROPE.includes(region);
+
+/**
+ * SQL for "shown on the site": not hidden by an admin, inside Europe, and from
+ * a source still collected (a switched-off source's jobs would never close).
+ * Constants only, no input.
+ */
+export function shownSql(alias = 'j'): string {
+  return `${alias}.hidden = false AND ${alias}.region NOT IN (${OUTSIDE_EUROPE.map((r) => `'${r}'`).join(', ')})`
+    + ` AND EXISTS (SELECT 1 FROM sources src WHERE src.id = ${alias}.sourceId AND src.enabled = true)`;
+}
+
+/** The site's region for a visitor's ISO country code (Cloudflare's CF-IPCountry), if we cover it. */
+export function regionForCountry(code: string | undefined): string | null {
+  if (!code) return null;
+  const iso = code.toUpperCase() === 'UK' ? 'GB' : code.toUpperCase();
+  return EUROPEAN_REGIONS.find((r) => r.iso === iso)?.name ?? null;
+}
 
 export function regionFor(location: string, remote: boolean): string {
-  // The earliest mention wins, so "Sliema, Malta / London" is Malta.
-  let best: { region: string; at: number } | null = null;
-  for (const [region, re] of REGION_RULES) {
-    const m = re.exec(location);
-    if (m && (best === null || m.index < best.at)) best = { region, at: m.index };
+  // The earliest European mention wins; without one, the earliest other one.
+  let best: { rule: RegionRule; at: number } | null = null;
+  for (const rule of RULES) {
+    const hits = rule.re.map((re) => re.exec(location)?.index).filter((i): i is number => i !== undefined);
+    if (!hits.length) continue;
+    const at = Math.min(...hits);
+    const better = best === null || (rule.europe && !best.rule.europe) || (rule.europe === best.rule.europe && at < best.at);
+    if (better) best = { rule, at };
   }
-  if (best) return best.region;
+  if (best) return best.rule.name;
   if (remote || REMOTE.test(location)) return 'Remote';
   return 'Other';
 }

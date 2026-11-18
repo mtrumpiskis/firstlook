@@ -71,6 +71,8 @@ a.btn { display: inline-block; text-decoration: none; }
 .pill[aria-pressed='true'] { background: var(--sunrise); border-color: var(--sunrise); color: var(--navy); font-weight: 600; }
 .pill-signal { border: 1px dashed var(--sunrise); color: var(--navy); font-weight: 600; }
 .pill-signal[aria-pressed='true'] { background: var(--navy); border: 1px solid var(--navy); color: var(--white); }
+.pill-near { background: var(--sky); border-color: var(--sky); color: var(--navy); font-weight: 600; }
+.pill-near[aria-pressed='true'] { background: var(--navy); border-color: var(--navy); color: var(--white); }
 .pill .n { color: var(--slate); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .pill[aria-pressed='true'] .n { color: inherit; opacity: 0.75; }
 .status-line { margin: 4px 0 10px; font-size: 13px; color: var(--slate); min-height: 1.5em; }
