@@ -46,16 +46,19 @@ export class DescriptionsService {
   /** What is stored, without fetching. Older summaries carry their own copy. */
   async stored(jobId: string): Promise<string | null> {
     const row = await this.db.getRepository(JobDescription).findOne({ where: { jobId } });
-    if (row?.description) return row.description;
+    return row?.description ?? this.fromSummary(jobId);
+  }
+
+  private async fromSummary(jobId: string): Promise<string | null> {
     const summary = await this.db.getRepository(JobSummary).findOne({ where: { jobId }, select: { jobId: true, description: true } });
     return summary?.description ?? null;
   }
 
   /** Stored text, or a fetch now if the job has none and is due a try. */
   async forJob(job: DescribedJob): Promise<string | null> {
-    const text = await this.stored(job.id);
-    if (text) return text;
     const row = await this.db.getRepository(JobDescription).findOne({ where: { jobId: job.id } });
+    const text = row?.description ?? (await this.fromSummary(job.id));
+    if (text) return text;
     if (row && !due(row, new Date())) return null;
     return this.fetch(job, row?.attempts ?? 0);
   }
