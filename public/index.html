@@ -89,6 +89,40 @@
     </div>
   </div>
 
+  <div class="overlay" id="job" hidden>
+    <article class="dialog job-dialog" role="dialog" aria-modal="true" aria-labelledby="job-title">
+      <div class="dialog-head">
+        <div class="job-head">
+          <div class="logo" id="job-logo" aria-hidden="true"></div>
+          <span class="tag" id="job-tag" hidden></span>
+        </div>
+        <button type="button" class="close" data-close aria-label="Close job">×</button>
+      </div>
+      <div>
+        <h2 id="job-title"></h2>
+        <div class="company" id="job-company"></div>
+      </div>
+      <p class="job-closed" id="job-closed" hidden>This job is no longer on the employer's site.</p>
+      <section class="summary" id="job-summary" hidden aria-live="polite">
+        <div class="group-label">AI summary</div>
+        <div id="job-summary-body"></div>
+      </section>
+      <dl class="facts" id="job-facts"></dl>
+      <section id="job-history-box" hidden>
+        <div class="group-label">History</div>
+        <ol class="history" id="job-history"></ol>
+      </section>
+      <div class="nudge" id="job-nudge" hidden>
+        <span>Get new jobs like this daily in your inbox.</span>
+        <button type="button" class="link-btn" id="job-signup">Sign up free</button>
+      </div>
+      <div class="dialog-foot job-foot">
+        <span class="fine" id="job-fine">The full description is on the employer's page.</span>
+        <a class="btn btn-orange" id="job-apply" target="_blank" rel="noopener">View and apply ↗</a>
+      </div>
+    </article>
+  </div>
+
   <div class="overlay" id="signup" hidden>
     <form class="dialog dialog-narrow" role="dialog" aria-modal="true" aria-labelledby="signup-title" id="signup-form">
       <div class="dialog-head">
@@ -96,7 +130,7 @@
         <button type="button" class="close" data-close aria-label="Close">×</button>
       </div>
       <h2 id="signup-title">See every job</h2>
-      <p class="muted">Create a free account to browse every role, and get new ones in your inbox at 07:30.</p>
+      <p class="muted">Create a free account to browse every role and get new ones daily in your inbox.</p>
       <label for="su-email">Email</label>
       <input id="su-email" name="email" type="email" required placeholder="you@example.com" autocomplete="email">
       <p class="form-error" id="signup-error" hidden></p>

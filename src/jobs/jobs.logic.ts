@@ -37,3 +37,27 @@ export function maltaMidnight(now: Date): Date {
 export function list(value: string | undefined): string[] {
   return (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
 }
+
+export interface HistoryEntry {
+  at: string;
+  /** imported | created | changed | reposted | removed */
+  type: string;
+  /** Plain-English lines for a "changed" event, e.g. "Title: A → B". */
+  changes: string[];
+}
+
+const FIELD_LABELS: Record<string, string> = { title: 'Title', region: 'Location', remote: 'Remote', department: 'Department', level: 'Level' };
+
+function show(v: unknown): string {
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (v === null || v === undefined || v === '') return '(none)';
+  return typeof v === 'object' ? JSON.stringify(v) : String(v as string | number);
+}
+
+/** A job event as the detail modal shows it. `changes` holds [before, after] per tracked field. */
+export function historyEntry(type: string, at: Date, changes: Record<string, unknown> | null): HistoryEntry {
+  const lines = Object.entries(changes ?? {})
+    .filter((entry): entry is [string, [unknown, unknown]] => Array.isArray(entry[1]) && entry[1].length === 2)
+    .map(([field, [before, after]]) => `${FIELD_LABELS[field] ?? field}: ${show(before)} → ${show(after)}`);
+  return { at: at.toISOString(), type, changes: lines };
+}
