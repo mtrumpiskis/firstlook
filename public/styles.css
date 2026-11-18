@@ -151,12 +151,11 @@ body.dialog-open { overflow: hidden; }
 .summary-line { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #e9eef7, #f5f7fb, #e9eef7); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 .summary-line:nth-child(2) { width: 92%; } .summary-line:nth-child(3) { width: 70%; }
 .nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 12px 14px; border-radius: 12px; background: var(--sky); font-size: 14px; }
-.job-foot .fine { text-align: left; }
+.job-foot { justify-content: flex-end; }
 .nudge .link-btn { padding: 4px 0; color: var(--navy); }
 @media (max-width: 640px) {
   .job-foot { flex-direction: column-reverse; align-items: stretch; }
   .job-foot .btn { text-align: center; justify-content: center; }
-  .job-foot .fine { text-align: center; }
 }
 .form-error { margin: 0; color: #a7302a; font-size: 14px; }
 

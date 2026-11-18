@@ -282,8 +282,6 @@ function summaryList(title, items) {
 function renderSummary(result) {
   const box = $('job-summary');
   const body = $('job-summary-body');
-  const fine = $('job-fine');
-  fine.textContent = 'The full description is on the employer\'s page.';
   if (result === 'loading') {
     box.hidden = false;
     body.replaceChildren(
