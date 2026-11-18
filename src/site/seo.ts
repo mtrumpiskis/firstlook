@@ -3,7 +3,7 @@
 import { FAMILIES } from '../pipeline/classify.js';
 import { EUROPEAN_REGIONS } from '../pipeline/location.js';
 
-export const SITE_URL = 'https://firstlook.jobs';
+export const SITE_URL = 'https://firstlookroles.com';
 
 /** Lower-case ASCII words joined by hyphens: "St Julian's" → "st-julians". */
 export function slugify(value: string, max = 60): string {
