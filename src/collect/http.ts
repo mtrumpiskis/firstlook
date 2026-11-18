@@ -1,24 +1,36 @@
 import { Impit } from 'impit';
+import { publicFetch, readCapped } from './egress.js';
 import type { FetchInit, Fetcher } from './types.js';
 
 const ACCEPT = 'application/json, application/xml, text/xml, */*';
+
+/**
+ * The largest feed or description response we read. The biggest boards
+ * (Teamtailor RSS with full descriptions) are a few MB; four sources run at
+ * once inside a 384 MB heap.
+ */
+export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 function check(status: number, url: string): void {
   if (status < 200 || status > 299) throw new Error(`HTTP ${status} for ${url}`);
 }
 
-/** Node fetch with a timeout and our user agent; throws on non-2xx. */
-export function makeFetcher(userAgent: string, timeoutMs = 20_000): Fetcher {
+/**
+ * Direct requests with a timeout and our user agent; throws on non-2xx.
+ * Only public addresses, a capped body (see egress.ts): job URLs come from
+ * third-party feeds, and the description fetch follows them.
+ */
+export function makeFetcher(userAgent: string, timeoutMs = 20_000, fetchImpl?: typeof fetch): Fetcher {
   return async (url: string, init?: FetchInit) => {
-    const res = await fetch(url, {
+    const res = await publicFetch(url, {
       method: init?.method ?? 'GET',
       headers: { 'user-agent': userAgent, accept: ACCEPT, ...(init ? { 'content-type': 'application/json' } : {}) },
       body: init?.body,
-      signal: AbortSignal.timeout(timeoutMs),
-      redirect: 'follow',
-    });
+      timeoutMs,
+      maxBytes: MAX_RESPONSE_BYTES,
+    }, fetchImpl);
     check(res.status, url);
-    return res.text();
+    return new TextDecoder().decode(res.body!);
   };
 }
 
@@ -27,7 +39,8 @@ export function makeFetcher(userAgent: string, timeoutMs = 20_000): Fetcher {
  * TLS fingerprint. impit sends a real Chrome TLS/HTTP2 handshake and headers;
  * proxyUrl (in prod the WARP SOCKS5 sidecar, socks5h://warp:1080) gives it a
  * different egress IP. Tested 18 Nov 2026: Workable answered 429 to the
- * plain client and to impit alone, 200 through WARP.
+ * plain client and to impit alone, 200 through WARP. Only fixed Workable
+ * hosts go this way, never a URL taken from a feed.
  */
 export function makeProxiedFetcher(proxyUrl: string, timeoutMs = 30_000): Fetcher {
   const client = new Impit({ browser: 'chrome', timeout: timeoutMs, proxyUrl });
@@ -39,6 +52,8 @@ export function makeProxiedFetcher(proxyUrl: string, timeoutMs = 30_000): Fetche
       body: init ? new TextEncoder().encode(init.body) : undefined,
     });
     check(res.status, url);
-    return res.text();
+    const body = await readCapped(res, MAX_RESPONSE_BYTES);
+    if (!body) throw new Error(`Response from ${url} is over ${MAX_RESPONSE_BYTES} bytes`);
+    return new TextDecoder().decode(body);
   };
 }

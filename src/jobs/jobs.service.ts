@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
-import { displayStatus, historyEntry, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
+import { displayStatus, historyEntry, httpUrl, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
 
 export interface JobQuery {
   q?: string;
@@ -108,7 +108,7 @@ export class JobsService {
     const li = linkedinState(j.linkedinCheckedAt, j.linkedinSeenAt);
     return {
       id: j.id, path: jobPath({ id: j.id, title: j.title, company: c?.c_name ?? '' }), title: j.title, company: c?.c_name ?? '', companySlug: c?.c_slug ?? '', logo: c?.c_domain ? `/api/logos/${c.c_slug}` : null, location: j.location, region: j.region, remote: j.remote,
-      family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: j.url,
+      family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: httpUrl(j.url),
       firstSeenAt: j.firstSeenAt.toISOString(), linkedin: li,
       linkedinLagDays: li === 'seen' && j.linkedinSeenAt ? Math.max(0, Math.round((j.linkedinSeenAt.getTime() - j.firstSeenAt.getTime()) / 86_400_000)) : null,
     };
@@ -167,7 +167,8 @@ export class JobsService {
       .where('e.at > :since AND j.hidden = false', { since })
       .orderBy('e.at', 'DESC')
       .limit(limit)
-      .getRawMany();
+      .getRawMany<{ url: string }>()
+      .then((rows) => rows.map((r) => ({ ...r, url: httpUrl(r.url) })));
   }
 
   // ---- sign-ups ----

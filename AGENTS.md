@@ -31,6 +31,8 @@ Public website listing every open job at iGaming employers ("Every new iGaming j
 - Admin fixes (`admin_fix_job`) set `manualOverride`; the classifier and reclassify-on-boot leave those jobs alone.
 - Snapshots are append-only and stored only when the body hash changes: the archive of what employers published is a long-term asset.
 - API values reach the page via `textContent` only (titles come from third-party feeds). Keep it that way.
+- **Outbound requests to anything a feed or a web page named go through `src/collect/egress.ts`** (`makeFetcher`, `publicFetch`): public addresses only, checked after DNS and on every redirect, body capped. Never call bare `fetch()` on a third-party URL.
+- Endpoints that write rows or start outbound or paid work get a tighter `@Throttle` (`src/throttle.ts`); the default applies to every route.
 - Local schema synchronises from entities; production (`DB_SYNCHRONIZE=false`) runs committed migrations on boot. Generate a migration for every entity change before deploying.
 
 ## NestJS 12 notes

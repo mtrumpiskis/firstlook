@@ -15,6 +15,7 @@ import { sitemapXml } from './sitemap.js';
 
 const PAGE_SIZE = 48;
 const RELATED = 6;
+const SITEMAP_TTL_MS = 15 * 60_000;
 const n = (v: number) => v.toLocaleString('en-GB');
 
 export function pageNumber(raw: unknown): number | null {
@@ -43,6 +44,8 @@ export function total(counts: FacetCount[], family?: string, region?: string): n
 @Controller()
 export class SiteController {
   private readonly logger = new Logger(SiteController.name);
+  /** The sitemap reads every open job: built at most once per SITEMAP_TTL_MS, whoever asks. */
+  private sitemapCache: { at: number; xml: Promise<string> } | null = null;
 
   constructor(
     private readonly site: SiteService,
@@ -279,6 +282,16 @@ export class SiteController {
 
   @Get('sitemap.xml')
   async sitemap(@Res() res: Response) {
+    if (!this.sitemapCache || Date.now() - this.sitemapCache.at > SITEMAP_TTL_MS) {
+      const xml = this.buildSitemap();
+      this.sitemapCache = { at: Date.now(), xml };
+      // A failed build is not kept: the next request tries again.
+      xml.catch(() => { if (this.sitemapCache?.xml === xml) this.sitemapCache = null; });
+    }
+    res.status(200).type('application/xml').set('cache-control', 'public, max-age=900').send(await this.sitemapCache.xml);
+  }
+
+  private async buildSitemap(): Promise<string> {
     const counts = await this.site.facetCounts();
     const companies = await this.site.companies();
     const jobs = await this.site.sitemapJobs();
@@ -296,12 +309,12 @@ export class SiteController {
         if (total(combo, f.value, r.value) >= MIN_COMBO_JOBS) landings.push({ path: landingPath(f, r), lastmod: newest(combo) });
       }
     }
-    res.status(200).type('application/xml').set('cache-control', 'public, max-age=900').send(sitemapXml({
+    return sitemapXml({
       static: ['/', '/about', '/igaming-jobs'],
       landings,
       companies: companies.filter((c) => c.count > 0).map((c) => ({ path: companyPath(c.slug), lastmod: c.newest })),
       jobs,
-    }));
+    });
   }
 
   private notFound(res: Response, path: string) {
