@@ -101,9 +101,10 @@ export class AdminTools {
       key: z.string().min(1).max(120),
       segment: z.enum(['operator', 'supplier', 'platform', 'affiliate', 'payments', 'other']).default('other'),
       hubs: z.array(z.string()).max(10).default([]),
+      domain: z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i).max(120).optional().describe('Company website domain, e.g. "kambi.com", used to fetch its logo. Also updates an existing company.'),
     }),
   })
-  async addSource(input: { company: string; kind: string; key: string; segment: string; hubs: string[] }, ctx: McpContext) {
+  async addSource(input: { company: string; kind: string; key: string; segment: string; hubs: string[]; domain?: string }, ctx: McpContext) {
     requireAdmin(ctx);
     const created = await this.watchlist.addSource(input);
     const source = await this.db.getRepository(Source).findOneOrFail({ where: { kind: input.kind, key: input.key } });

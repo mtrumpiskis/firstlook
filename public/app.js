@@ -172,6 +172,17 @@ function renderFooter() {
 
 const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
+// Initials first; the company's logo covers them once it loads. A 404 (no
+// logo found) removes the image and leaves the initials.
+function fillLogo(node, job) {
+  node.replaceChildren(document.createTextNode(initials(job.company)));
+  if (!job.logo) return;
+  const img = el('img', { src: job.logo, alt: '', decoding: 'async', loading: 'lazy' });
+  img.addEventListener('load', () => img.classList.add('loaded'), { once: true });
+  img.addEventListener('error', () => img.remove(), { once: true });
+  node.append(img);
+}
+
 function seenText(iso) {
   const seen = new Date(iso);
   const mins = Math.round((Date.now() - seen.getTime()) / 60000);
@@ -191,7 +202,9 @@ function card(job) {
     e.preventDefault();
     void openJob(job.id, job);
   });
-  const top = el('div', { className: 'card-top' }, el('div', { className: 'logo', textContent: initials(job.company), ariaHidden: 'true' }));
+  const logo = el('div', { className: 'logo', ariaHidden: 'true' });
+  fillLogo(logo, job);
+  const top = el('div', { className: 'card-top' }, logo);
   if (job.linkedin === 'not_yet') top.append(el('span', { className: 'tag tag-unseen', textContent: 'Not on LinkedIn' }));
   else if (job.linkedin === 'seen') top.append(el('span', { className: 'tag tag-li', textContent: `LinkedIn +${job.linkedinLagDays}d` }));
   else if (job.status !== 'Open') top.append(el('span', { className: `tag tag-${job.status.toLowerCase()}`, textContent: job.status }));
@@ -219,7 +232,7 @@ const HISTORY_TEXT = {
 };
 
 function renderJob(job) {
-  $('job-logo').textContent = initials(job.company);
+  fillLogo($('job-logo'), job);
   $('job-title').textContent = job.title;
   $('job-company').textContent = job.company;
   const tag = $('job-tag');
