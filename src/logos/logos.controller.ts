@@ -1,5 +1,7 @@
 import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
+import { LOGO_LIMIT } from '../throttle.js';
 import { LogosService } from './logos.service.js';
 
 @Controller('api/logos')
@@ -7,6 +9,7 @@ export class LogosController {
   constructor(private readonly logos: LogosService) {}
 
   /** A company's logo image, or 404 (the page then keeps the initials). */
+  @Throttle(LOGO_LIMIT)
   @Get(':slug')
   async logo(@Param('slug') slug: string, @Res() res: Response) {
     if (!/^[a-z0-9-]{1,80}$/.test(slug)) throw new NotFoundException();

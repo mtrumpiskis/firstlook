@@ -11,8 +11,11 @@ import { jobSummarySchema, SUMMARY_INSTRUCTIONS, summaryInput, type JobSummaryCo
 
 export type SummaryResult =
   | { status: 'ready'; summary: JobSummaryContent; model: string; generatedAt: string }
-  /** disabled: no API key. busy: hourly cap reached. no_description: nothing to summarise. failed: fetch or model error. */
-  | { status: 'unavailable'; reason: 'disabled' | 'busy' | 'no_description' | 'failed' };
+  /**
+   * disabled: no API key. closed: the job is gone, so none is made now.
+   * busy: hourly cap reached. no_description: nothing to summarise. failed: fetch or model error.
+   */
+  | { status: 'unavailable'; reason: 'disabled' | 'closed' | 'busy' | 'no_description' | 'failed' };
 
 const HOUR_MS = 3_600_000;
 const FORMAT = zodTextFormat(jobSummarySchema, 'job_summary');
@@ -49,12 +52,17 @@ export class SummariesService {
     this.backfillPerRun = config.get('SUMMARY_BACKFILL_PER_RUN', { infer: true });
   }
 
-  /** null when the job does not exist (or is hidden). */
+  /**
+   * null when the job does not exist or is hidden, stored summary or not.
+   * Closed jobs keep a summary made while they were open but never get a new
+   * one: each costs a model call, and nobody can apply any more.
+   */
   async forJob(jobId: string): Promise<SummaryResult | null> {
-    const stored = await this.db.getRepository(JobSummary).findOne({ where: { jobId } });
-    if (stored) return ready(stored);
     const job = await this.descriptions.ref(jobId);
     if (!job) return null;
+    const stored = await this.db.getRepository(JobSummary).findOne({ where: { jobId } });
+    if (stored) return ready(stored);
+    if (job.closed) return { status: 'unavailable', reason: 'closed' };
     if (!this.openai) return { status: 'unavailable', reason: 'disabled' };
 
     const running = this.inflight.get(jobId);

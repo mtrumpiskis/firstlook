@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { SummariesService } from '../summaries/summaries.service.js';
+import { SIGNUP_LIMIT, SUMMARY_LIMIT } from '../throttle.js';
 import { z } from 'zod';
 import { list } from './jobs.logic.js';
 import { JobsService } from './jobs.service.js';
@@ -73,6 +75,7 @@ export class JobsController {
    * (a few seconds) and stored. `status: 'unavailable'` carries the reason;
    * the modal then points to the employer's page instead.
    */
+  @Throttle(SUMMARY_LIMIT)
   @Get('jobs/:id/summary')
   async summary(@Param('id') id: string) {
     if (!z.uuid().safeParse(id).success) throw new NotFoundException();
@@ -86,6 +89,7 @@ export class JobsController {
     return this.jobs.summary();
   }
 
+  @Throttle(SIGNUP_LIMIT)
   @Post('signups')
   @HttpCode(201)
   async signUp(@Body({ schema: signupSchema }) body: SignupDto) {

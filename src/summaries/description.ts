@@ -37,16 +37,62 @@ export function decodeEntities(text: string): string {
   });
 }
 
+/** HTML read for a description; anything beyond is navigation, footers or junk. */
+export const MAX_HTML_CHARS = 2_000_000;
+
+const DROPPED_BLOCKS = /<(script|style|noscript|svg|head|nav|footer)\b/gi;
+
+/**
+ * Removes <script>...</script> and the like, and comments, in one forward
+ * pass. A lazy regex over the whole page goes quadratic on HTML full of
+ * unclosed openers; this never rescans. An unclosed block drops the rest.
+ */
+function dropBlocks(html: string): string {
+  const lower = html.toLowerCase();
+  let out = '';
+  let at = 0;
+  // Next opener of each kind at or after `at`, found once and reused until passed.
+  let block: RegExpExecArray | null | undefined;
+  let comment: number | undefined;
+  while (at < html.length) {
+    if (block !== null && (block === undefined || block.index < at)) {
+      DROPPED_BLOCKS.lastIndex = at;
+      block = DROPPED_BLOCKS.exec(html);
+    }
+    if (comment !== -1 && (comment === undefined || comment < at)) comment = lower.indexOf('<!--', at);
+    const blockAt = block ? block.index : -1;
+    const isComment = comment !== -1 && (blockAt < 0 || comment! < blockAt);
+    const next = isComment ? comment! : blockAt;
+    if (next < 0) { out += html.slice(at); break; }
+    out += html.slice(at, next) + ' ';
+    const end = isComment ? closeAt(lower, '-->', next + 4) : closeAt(lower, `</${block![1].toLowerCase()}`, next + 1, true);
+    if (end < 0) break;
+    at = end;
+  }
+  return out;
+}
+
+/** Index just past the closer (and its ">" for a tag), or -1. `</head` must not match `</header>`. */
+function closeAt(lower: string, closer: string, from: number, tag = false): number {
+  for (let i = lower.indexOf(closer, from); i >= 0; i = lower.indexOf(closer, i + 1)) {
+    const after = i + closer.length;
+    if (!tag) return after;
+    if (/[a-z0-9]/.test(lower[after] ?? '')) continue;
+    const gt = lower.indexOf('>', after);
+    return gt < 0 ? -1 : gt + 1;
+  }
+  return -1;
+}
+
 /** HTML to readable text: block elements become line breaks, list items "- " lines. */
 export function htmlToText(html: string): string {
   return decodeEntities(
-    html
-      .replace(/<(script|style|noscript|svg|head|nav|footer)\b[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<li\b[^>]*>/gi, '\n- ')
+    dropBlocks(html.length > MAX_HTML_CHARS ? html.slice(0, MAX_HTML_CHARS) : html)
+      .replace(/<li\b[^<>]*>/gi, '\n- ')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/(p|div|h[1-6]|ul|ol|tr|section|article|header)>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
+      // [^<>], not [^>]: a stray "<" must not make every later "<" rescan to the end.
+      .replace(/<[^<>]+>/g, ' '),
   )
     .replace(/[ \t ]+/g, ' ')
     .replace(/ *\n */g, '\n')

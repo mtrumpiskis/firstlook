@@ -1,7 +1,7 @@
-import { isIP } from 'node:net';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { guardedFetch, isPublicHttpUrl, publicFetch } from '../collect/egress.js';
 import { Company, CompanyLogo } from '../entities/index.js';
 import { findLogo, type FetchBytes } from './icon.js';
 
@@ -16,52 +16,20 @@ const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 
 export interface LogoFile { contentType: string; body: Buffer }
 
-/** Icon URLs come from third-party HTML: never follow them to this machine or the LAN. */
-export function isPublicHttpUrl(raw: string): boolean {
-  let url: URL;
-  try { url = new URL(raw); } catch { return false; }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
-  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  return !isIP(host) && host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.local') && !host.endsWith('.internal') && host.includes('.');
-}
-
-const MAX_REDIRECTS = 5;
-
-/** The body, or null once it passes `max` bytes (the rest is not downloaded). */
-async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
-  if (Number(res.headers.get('content-length') ?? 0) > max) { await res.body?.cancel(); return null; }
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of res.body ?? []) {
-    size += chunk.length;
-    if (size > max) return null; // leaving the loop cancels the stream
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
+export { isPublicHttpUrl };
 
 /**
- * GET for third-party URLs. Redirects are followed by hand so every hop is
- * checked before it is requested: a public page must not be able to send us
- * to this machine or the LAN.
+ * GET for icon URLs, which come from third-party HTML: public hosts only,
+ * every redirect checked, the body capped (egress.ts). Null for anything
+ * refused or failed.
  */
-export async function fetchPublicBytes(url: string, fetchImpl: typeof fetch = fetch): ReturnType<FetchBytes> {
-  const signal = AbortSignal.timeout(10_000);
-  let current = url;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!isPublicHttpUrl(current)) return null;
-    const res = await fetchImpl(current, { headers: { 'user-agent': USER_AGENT, accept: '*/*' }, signal, redirect: 'manual' });
-    const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
-    if (location) {
-      await res.body?.cancel();
-      try { current = new URL(location, current).href; } catch { return null; }
-      continue;
-    }
-    if (!res.ok) { await res.body?.cancel(); return null; }
-    const body = await readCapped(res, MAX_PAGE_BYTES);
-    return body && { contentType: res.headers.get('content-type'), body, url: current };
+export async function fetchPublicBytes(url: string, fetchImpl: typeof fetch = guardedFetch): ReturnType<FetchBytes> {
+  try {
+    const res = await publicFetch(url, { headers: { 'user-agent': USER_AGENT, accept: '*/*' }, timeoutMs: 10_000, maxBytes: MAX_PAGE_BYTES }, fetchImpl);
+    return res.body && { contentType: res.headers.get('content-type'), body: res.body, url: res.url };
+  } catch {
+    return null;
   }
-  return null;
 }
 
 @Injectable()

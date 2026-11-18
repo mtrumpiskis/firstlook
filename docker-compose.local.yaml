@@ -33,8 +33,9 @@ services:
   postgres:
     image: postgres:17-alpine
     ports:
-      # 5434 on the host: BlueBahar's dev stack already holds 5433.
-      - '5434:5432'
+      # 5434 on the host (BlueBahar's dev stack already holds 5433), loopback
+      # only: the dev password is in this file.
+      - '127.0.0.1:5434:5432'
     environment:
       POSTGRES_DB: firstlook
       POSTGRES_USER: firstlook
