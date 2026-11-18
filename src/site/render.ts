@@ -1,0 +1,333 @@
+// Server-rendered pages: plain template functions over escaped values. Every
+// value that came from a feed or the database goes through `e()` (or `jsonLd`
+// inside structured data). Styles live in /styles.css: the CSP forbids inline.
+import type { JobCard, JobDetail } from '../jobs/jobs.service.js';
+import type { JobSummaryContent } from '../summaries/summary.js';
+import { companyPath, escapeHtml as e, jsonLd, SITE_URL, type Facet } from './seo.js';
+
+const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>';
+
+export interface Crumb { label: string; href?: string }
+
+export interface PageMeta {
+  title: string;
+  description: string;
+  /** Path with query, e.g. /igaming-jobs/malta?page=2. Canonical URL. */
+  path: string;
+  noindex?: boolean;
+  structured?: unknown[];
+  ogImage?: string;
+}
+
+export interface LinkItem { label: string; href: string; count?: number }
+
+const TZ = 'Europe/Malta';
+const dateText = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
+const timeText = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+const dateTimeText = (d: Date) => `${dateText(d)}, ${timeText(d)}`;
+const n = (v: number) => v.toLocaleString('en-GB');
+
+export function seenText(iso: string, now: Date): string {
+  const seen = new Date(iso);
+  const mins = Math.round((now.getTime() - seen.getTime()) / 60000);
+  if (mins < 60) return `first seen ${Math.max(1, mins)} min ago`;
+  if (dateText(seen) === dateText(now)) return `first seen today ${timeText(seen)}`;
+  const days = Math.round((now.getTime() - seen.getTime()) / 86400000);
+  return days <= 1 ? 'first seen yesterday' : `first seen ${days} days ago`;
+}
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+function logo(job: Pick<JobCard, 'company' | 'logo'>, extra = ''): string {
+  const img = job.logo ? `<img src="${e(job.logo)}" alt="" decoding="async" loading="lazy">` : '';
+  return `<div class="logo${extra}" aria-hidden="true">${e(initials(job.company))}${img}</div>`;
+}
+
+function whereLine(job: JobCard): string {
+  return [job.location || job.region, job.remote && !/remote/i.test(job.location) ? 'Remote' : '', job.level, job.family !== 'Other' ? job.family : ''].filter(Boolean).join(' · ');
+}
+
+export function jobCard(job: JobCard, now: Date): string {
+  const tag = job.status !== 'Open' ? `<span class="tag tag-${e(job.status.toLowerCase())}">${e(job.status)}</span>` : '';
+  return `<a class="card" href="${e(job.path)}">
+  <div class="card-top">${logo(job)}${tag}</div>
+  <div><h3>${e(job.title)}</h3><div class="company">${e(job.company)}</div></div>
+  <div class="meta">${e(whereLine(job))}</div>
+  <div class="seen">${e(seenText(job.firstSeenAt, now))}</div>
+</a>`;
+}
+
+function breadcrumbs(crumbs: Crumb[]): string {
+  const items = crumbs.map((c) => `<li>${c.href ? `<a href="${e(c.href)}">${e(c.label)}</a>` : `<span aria-current="page">${e(c.label)}</span>`}</li>`).join('');
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items}</ol></nav>`;
+}
+
+export function breadcrumbData(crumbs: Crumb[]): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.label, ...(c.href ? { item: SITE_URL + c.href } : {}) })),
+  };
+}
+
+function linkList(title: string, links: LinkItem[]): string {
+  if (!links.length) return '';
+  const items = links.map((l) => `<li><a href="${e(l.href)}">${e(l.label)}</a>${l.count !== undefined ? ` <span class="count">${n(l.count)}</span>` : ''}</li>`).join('');
+  return `<section class="link-group"><h2>${e(title)}</h2><ul>${items}</ul></section>`;
+}
+
+function layout(meta: PageMeta, crumbs: Crumb[], heading: string, sub: string, body: string): string {
+  const url = SITE_URL + meta.path;
+  const structured = [...(meta.structured ?? []), breadcrumbData(crumbs)].map((d) => `<script type="application/ld+json">${jsonLd(d)}</script>`).join('\n  ');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>${e(meta.title)}</title>
+  <meta name="description" content="${e(meta.description)}">
+  ${meta.noindex ? '<meta name="robots" content="noindex, follow">' : `<link rel="canonical" href="${e(url)}">`}
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0F1F3D">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="firstlook">
+  <meta property="og:url" content="${e(url)}">
+  <meta property="og:title" content="${e(meta.title)}">
+  <meta property="og:description" content="${e(meta.description)}">
+  <meta property="og:image" content="${e(meta.ogImage ?? `${SITE_URL}/og.png`)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_GB">
+  <meta name="twitter:card" content="summary_large_image">
+  ${structured}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="site">
+  <header class="hero">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="firstlook home">${MARK}<span>firstlook</span></a>
+      <nav class="nav">
+        <a class="nav-link" href="/igaming-jobs">Browse</a>
+        <a class="nav-link" href="/about">About</a>
+        <a class="btn btn-navy" href="/#signup">Get new jobs daily</a>
+      </nav>
+    </div>
+    <div class="wrap hero-body hero-page">
+      <div class="hero-text">
+        ${breadcrumbs(crumbs)}
+        <h1>${e(heading)}</h1>
+        ${sub ? `<p class="sub">${e(sub)}</p>` : ''}
+      </div>
+    </div>
+  </header>
+  <main class="wrap page-main">
+${body}
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <section>
+        <h2>firstlook</h2>
+        <p>Every new iGaming job, the moment it appears. Collected every hour from the employers' own career pages. <a href="/">Search all jobs</a>.</p>
+      </section>
+      <section>
+        <h2>Browse</h2>
+        <p><a href="/igaming-jobs/malta">Malta</a> · <a href="/igaming-jobs/cyprus">Cyprus</a> · <a href="/igaming-jobs/gibraltar">Gibraltar</a> · <a href="/igaming-jobs/uk">UK</a> · <a href="/igaming-jobs/remote">Remote</a> · <a href="/igaming-jobs">All locations, roles and companies</a></p>
+      </section>
+    </div>
+  </footer>
+  <script src="/site.js" type="module"></script>
+</body>
+</html>
+`;
+}
+
+// ---- job page ----
+
+export interface JobPageInput {
+  job: JobDetail;
+  description: string | null;
+  summary: JobSummaryContent | null;
+  meta: PageMeta;
+  crumbs: Crumb[];
+  sameCompany: JobCard[];
+  similar: JobCard[];
+  similarLink: LinkItem | null;
+  facetLinks: LinkItem[];
+}
+
+const HISTORY_TEXT: Record<string, string> = {
+  imported: 'Already open when we started watching this employer',
+  created: 'Posted',
+  changed: 'Changed',
+  reposted: 'Posted again after being closed',
+  removed: "Closed on the employer's site",
+};
+
+function list(title: string, items: string[]): string {
+  return items.length ? `<div><h3>${e(title)}</h3><ul>${items.map((i) => `<li>${e(i)}</li>`).join('')}</ul></div>` : '';
+}
+
+function summaryBox(s: JobSummaryContent): string {
+  const chips = [s.salary, s.workArrangement, ...s.languages.map((l) => `Speaks ${l}`)].filter((c): c is string => Boolean(c));
+  return `<section class="summary" aria-labelledby="summary-title">
+  <div class="group-label" id="summary-title">AI summary</div>
+  <p class="summary-overview">${e(s.overview)}</p>
+  ${chips.length ? `<div class="summary-chips">${chips.map((c) => `<span>${e(c)}</span>`).join('')}</div>` : ''}
+  ${list("What you'll do", s.responsibilities)}
+  ${list('What you need', s.requirements)}
+  ${list('Nice to have', s.niceToHave)}
+  ${list('Benefits', s.benefits)}
+</section>`;
+}
+
+/** A short line on its own, without closing punctuation, reads as a section title ("The Role", "Benefits:"). */
+const isHeading = (line: string) => line.length <= 60 && !/[.,;!?]$/.test(line) && !line.startsWith('- ');
+
+/** Plain description text (from htmlToText) as paragraphs, subheadings and lists. */
+export function descriptionBody(text: string): string {
+  const blocks: string[] = [];
+  let items: string[] = [];
+  let para: string[] = [];
+  const flushList = () => { if (items.length) blocks.push(`<ul>${items.map((i) => `<li>${e(i)}</li>`).join('')}</ul>`); items = []; };
+  const flushPara = () => { if (para.length) blocks.push(`<p>${para.map(e).join('<br>')}</p>`); para = []; };
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) { flushPara(); continue; }
+    if (line.startsWith('- ')) { flushPara(); items.push(line.slice(2)); continue; }
+    flushList();
+    if (isHeading(line) && !para.length) { blocks.push(`<h3>${e(line.replace(/:$/, ''))}</h3>`); continue; }
+    para.push(line);
+  }
+  flushPara();
+  flushList();
+  return blocks.join('\n');
+}
+
+function descriptionBlock(text: string, company: string): string {
+  return `<section class="description" aria-labelledby="description-title">
+  <h2 id="description-title">Job description</h2>
+  <p class="note">As published by ${e(company)}.</p>
+  <div class="description-body">${descriptionBody(text)}</div>
+</section>`;
+}
+
+export function jobPage(input: JobPageInput, now = new Date()): string {
+  const { job } = input;
+  const imported = job.history.some((h) => h.type === 'imported');
+  const facts: [string, string][] = ([
+    ['Location', [job.location || job.region, job.remote && !/remote/i.test(job.location) ? 'Remote' : ''].filter(Boolean).join(' · ')],
+    ['Level', job.level],
+    ['Area', job.family !== 'Other' ? job.family : ''],
+    ['Department', job.department],
+    ['Posted by employer', job.postedAt ? dateText(new Date(job.postedAt)) : ''],
+    ['First seen', !imported ? dateTimeText(new Date(job.firstSeenAt)) : ''],
+    ['Last checked', dateTimeText(new Date(job.lastSeenAt))],
+  ] as [string, string][]).filter(([, v]) => v);
+  const tag = job.closed ? '' : job.status !== 'Open' ? `<span class="tag tag-${e(job.status.toLowerCase())}">${e(job.status)}</span>` : '';
+  const closed = job.closed
+    ? `<p class="job-closed">This job closed${job.removedAt ? ` on ${e(dateText(new Date(job.removedAt)))}` : ''}: it is no longer on ${e(job.company)}'s site. Similar open jobs are below.</p>`
+    : '';
+  const apply = job.closed ? '' : `<a class="btn btn-orange btn-big" href="${e(job.url)}" target="_blank" rel="noopener nofollow">View and apply on ${e(job.company)}'s site ↗</a>`;
+  const history = job.history.length
+    ? `<section class="history-box"><h2>History</h2><ol class="history">${job.history.map((h) => `<li><time datetime="${e(h.at)}">${e(dateTimeText(new Date(h.at)))}</time><span>${e(HISTORY_TEXT[h.type] ?? h.type)}</span>${h.changes.map((c) => `<span class="meta">${e(c)}</span>`).join('')}</li>`).join('')}</ol></section>`
+    : '';
+  const cards = (title: string, jobs: JobCard[], more?: LinkItem | null) => jobs.length
+    ? `<section class="related"><div class="related-head"><h2>${e(title)}</h2>${more ? `<a href="${e(more.href)}">${e(more.label)}</a>` : ''}</div><div class="grid">${jobs.map((j) => jobCard(j, now)).join('\n')}</div></section>`
+    : '';
+
+  const body = `<div class="job-layout">
+  <article class="job-main">
+    <div class="job-head">${logo(job, ' logo-lg')}<div><a class="company-link" href="${e(companyPath(job.companySlug))}">${e(job.company)}</a>${tag ? ` ${tag}` : ''}</div></div>
+    ${closed}
+    <div class="job-actions">${apply}<span class="fine">${e(seenText(job.firstSeenAt, now))}</span></div>
+    ${input.summary ? summaryBox(input.summary) : ''}
+    ${input.description ? descriptionBlock(input.description, job.company) : `<p class="note">The full description is on ${e(job.company)}'s site.</p>`}
+  </article>
+  <aside class="job-side">
+    <dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>
+    ${history}
+    <div class="nudge"><span>Get new jobs like this in your inbox every morning.</span><a class="link-btn" href="/#signup">Sign up free</a></div>
+    ${input.facetLinks.length ? `<nav class="side-links" aria-label="More jobs like this"><h2>More jobs like this</h2><ul>${input.facetLinks.map((l) => `<li><a href="${e(l.href)}">${e(l.label)}</a></li>`).join('')}</ul></nav>` : ''}
+  </aside>
+</div>
+${cards(`More jobs at ${job.company}`, input.sameCompany, { label: `All ${job.company} jobs`, href: companyPath(job.companySlug) })}
+${cards('Similar jobs', input.similar, input.similarLink)}`;
+  return layout(input.meta, input.crumbs, job.title, `${job.company}${job.location ? ` · ${job.location}` : ''}`, body);
+}
+
+// ---- list pages (landing, company) ----
+
+export interface ListPageInput {
+  meta: PageMeta;
+  crumbs: Crumb[];
+  heading: string;
+  intro: string;
+  jobs: JobCard[];
+  matching: number;
+  page: number;
+  pageSize: number;
+  /** Path without ?page, for pager links. */
+  basePath: string;
+  extra?: string;
+  linkGroups: { title: string; links: LinkItem[] }[];
+}
+
+export function listPage(input: ListPageInput, now = new Date()): string {
+  const pages = Math.max(1, Math.ceil(input.matching / input.pageSize));
+  const href = (p: number) => (p === 1 ? input.basePath : `${input.basePath}?page=${p}`);
+  const pager = pages > 1
+    ? `<nav class="pager" aria-label="Pages">${input.page > 1 ? `<a class="btn btn-outline" href="${e(href(input.page - 1))}" rel="prev">← Newer jobs</a>` : '<span></span>'}<span>Page ${input.page} of ${pages}</span>${input.page < pages ? `<a class="btn btn-outline" href="${e(href(input.page + 1))}" rel="next">Older jobs →</a>` : '<span></span>'}</nav>`
+    : '';
+  const grid = input.jobs.length
+    ? `<div class="grid">${input.jobs.map((j) => jobCard(j, now)).join('\n')}</div>`
+    : '<div class="empty">No open jobs here right now. New ones appear within the hour of being published.</div>';
+  const body = `<p class="page-intro">${e(input.intro)}</p>
+${input.extra ?? ''}
+${grid}
+${pager}
+<div class="link-groups">${input.linkGroups.map((g) => linkList(g.title, g.links)).join('\n')}</div>`;
+  return layout(input.meta, input.crumbs, input.heading, `${n(input.matching)} open ${input.matching === 1 ? 'job' : 'jobs'}, updated every hour`, body);
+}
+
+export function itemListData(jobs: JobCard[], offset: number): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    itemListElement: jobs.map((j, i) => ({ '@type': 'ListItem', position: offset + i + 1, url: SITE_URL + j.path, name: `${j.title} at ${j.company}` })),
+  };
+}
+
+// ---- hub ----
+
+export interface HubInput {
+  meta: PageMeta;
+  total: number;
+  companies: number;
+  groups: { title: string; links: LinkItem[] }[];
+}
+
+export function hubPage(input: HubInput): string {
+  const body = `<p class="page-intro">${n(input.total)} open jobs at ${n(input.companies)} iGaming operators, suppliers and platforms, collected every hour from their own career pages. Pick a location, a type of role or an employer.</p>
+<div class="link-groups">${input.groups.map((g) => linkList(g.title, g.links)).join('\n')}</div>`;
+  return layout(input.meta, [{ label: 'Home', href: '/' }, { label: 'iGaming jobs' }], 'Browse iGaming jobs', 'By location, by role and by employer', body);
+}
+
+// ---- errors ----
+
+export function notFoundPage(path: string, links: LinkItem[]): string {
+  return layout(
+    { title: 'Page not found · firstlook', description: 'This page does not exist.', path, noindex: true },
+    [{ label: 'Home', href: '/' }, { label: 'Not found' }],
+    'Page not found',
+    'The link may be old, or the job may have been removed a while ago.',
+    `<div class="link-groups">${linkList('Browse open jobs', links)}</div>`,
+  );
+}
+
+export function facetLabelLinks(facets: { facet: Facet; href: string; count: number }[]): LinkItem[] {
+  return facets.map((f) => ({ label: f.facet.label, href: f.href, count: f.count }));
+}

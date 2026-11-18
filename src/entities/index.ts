@@ -146,6 +146,19 @@ export class JobSummary {
 }
 
 /**
+ * The employer's full description of a job, fetched from its hiring system in
+ * the background after each collection (and on first view). A null description
+ * records a failed or empty fetch; it is retried a few times, then left.
+ */
+@Entity('job_descriptions')
+export class JobDescription {
+  @PrimaryColumn({ type: 'uuid' }) jobId: string;
+  @Column({ type: 'text', nullable: true }) description: string | null;
+  @Column({ type: 'int', default: 1 }) attempts: number;
+  @Column({ type: 'timestamptz' }) fetchedAt: Date;
+}
+
+/**
  * A company's cached logo, fetched from its own site on first request. A row
  * with a null body records a failed lookup so it is not retried on every view.
  */
@@ -170,5 +183,6 @@ export const ENTITIES = [
   Signup,
   ApiKey,
   JobSummary,
+  JobDescription,
   CompanyLogo,
 ];

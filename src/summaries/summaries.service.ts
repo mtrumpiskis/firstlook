@@ -4,11 +4,9 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { DataSource } from 'typeorm';
-import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
-import type { Fetcher } from '../collect/types.js';
 import type { AppConfig } from '../config.js';
-import { Company, Job, JobSummary, Source } from '../entities/index.js';
-import { descriptionRequest, usableDescription } from './description.js';
+import { JobSummary } from '../entities/index.js';
+import { DescriptionsService, type DescribedJob } from './descriptions.service.js';
 import { jobSummarySchema, SUMMARY_INSTRUCTIONS, summaryInput, type JobSummaryContent } from './summary.js';
 
 export type SummaryResult =
@@ -29,8 +27,6 @@ export class SummariesService {
   private readonly openai: OpenAI | null;
   private readonly model: string;
   private readonly maxPerHour: number;
-  private readonly get: Fetcher;
-  private readonly proxiedGet: Fetcher;
   /** One generation per job at a time, however many visitors open it. */
   private readonly inflight = new Map<string, Promise<SummaryResult>>();
   /** When each summary of the last hour was generated, for the hourly cap. */
@@ -38,28 +34,20 @@ export class SummariesService {
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
+    private readonly descriptions: DescriptionsService,
     config: ConfigService<AppConfig, true>,
   ) {
     const key = config.get('OPENAI_API_KEY', { infer: true });
     this.openai = key ? new OpenAI({ apiKey: key, timeout: 60_000, maxRetries: 1 }) : null;
     this.model = config.get('SUMMARY_MODEL', { infer: true });
     this.maxPerHour = config.get('SUMMARY_MAX_PER_HOUR', { infer: true });
-    this.get = makeFetcher(config.get('USER_AGENT', { infer: true }));
-    const proxy = config.get('SCRAPER_PROXY_URL', { infer: true });
-    this.proxiedGet = proxy ? makeProxiedFetcher(proxy) : this.get;
   }
 
   /** null when the job does not exist (or is hidden). */
   async forJob(jobId: string): Promise<SummaryResult | null> {
     const stored = await this.db.getRepository(JobSummary).findOne({ where: { jobId } });
     if (stored) return ready(stored);
-    const job = await this.db
-      .createQueryBuilder(Job, 'j')
-      .innerJoin(Source, 's', 's.id = j.sourceId')
-      .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'c.name AS company'])
-      .where('j.id = :jobId AND j.hidden = false', { jobId })
-      .getRawOne<{ id: string; title: string; location: string; externalId: string; url: string; kind: string; key: string; company: string }>();
+    const job = await this.descriptions.ref(jobId);
     if (!job) return null;
     if (!this.openai) return { status: 'unavailable', reason: 'disabled' };
 
@@ -75,16 +63,8 @@ export class SummariesService {
     return work;
   }
 
-  private async generate(job: { id: string; title: string; location: string; externalId: string; url: string; kind: string; key: string; company: string }): Promise<SummaryResult> {
-    let description: string | null;
-    try {
-      const req = descriptionRequest(job);
-      const body = await (req.proxied ? this.proxiedGet : this.get)(req.url);
-      description = usableDescription(req.extract(body));
-    } catch (error) {
-      this.logger.warn(`Description fetch failed for job ${job.id} (${job.kind}): ${(error as Error).message}`);
-      return { status: 'unavailable', reason: 'failed' };
-    }
+  private async generate(job: DescribedJob & { title: string; location: string; company: string }): Promise<SummaryResult> {
+    const description = await this.descriptions.forJob(job);
     if (!description) return { status: 'unavailable', reason: 'no_description' };
 
     try {

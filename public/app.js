@@ -150,7 +150,6 @@ async function refresh() {
 async function loadMore() {
   const data = state.last;
   if (!data) return;
-  if (!data.signedIn) return openDialog('signup');
   state.offset = data.offset + data.limit;
   const next = await api(`/api/jobs?${query(state.offset)}`);
   state.last = next;
@@ -163,10 +162,9 @@ function renderFooter() {
   const shown = $('grid').children.length;
   $('empty').hidden = d.matching !== 0;
   $('status-line').textContent = d.matching ? `${d.matching.toLocaleString('en-GB')} jobs match` : '';
-  const more = d.locked || (d.signedIn && shown < d.matching);
+  const more = shown < d.matching;
   $('more').hidden = !more;
   $('more-text').textContent = `Showing ${shown} of ${d.matching.toLocaleString('en-GB')} jobs`;
-  $('more-btn').textContent = d.signedIn ? 'Load more jobs' : 'See all jobs';
   document.querySelectorAll('[data-open="signup"]').forEach((b) => { b.hidden = d.signedIn; });
 }
 
@@ -195,8 +193,8 @@ function seenText(iso) {
 }
 
 function card(job) {
-  const a = el('a', { className: 'card', href: job.url, target: '_blank', rel: 'noopener' });
-  // Plain click opens the detail modal; cmd/ctrl/middle click still opens the employer page.
+  const a = el('a', { className: 'card', href: job.path });
+  // Plain click opens the detail modal; cmd/ctrl/middle click opens the job's own page.
   a.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -412,3 +410,5 @@ refresh();
 // Shared links: /#job=<id> opens that job's modal.
 const sharedJob = location.hash.match(/^#job=([0-9a-f-]{36})$/i)?.[1];
 if (sharedJob) void openJob(sharedJob);
+// Job and landing pages link to /#signup for the daily email.
+else if (location.hash === '#signup') openDialog('signup');

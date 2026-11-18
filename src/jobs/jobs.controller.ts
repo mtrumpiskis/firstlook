@@ -1,11 +1,10 @@
 import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { SummariesService } from '../summaries/summaries.service.js';
-import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { list } from './jobs.logic.js';
 import { JobsService } from './jobs.service.js';
 
-const SIGNED_IN_PAGE = 48;
+const PAGE_SIZE = 48;
 
 const jobsQuerySchema = z.object({
   q: z.string().max(100).optional(),
@@ -30,13 +29,11 @@ export class JobsController {
   constructor(
     private readonly jobs: JobsService,
     private readonly summaries: SummariesService,
-    private readonly config: ConfigService,
   ) {}
 
   /**
-   * The public job grid. Anonymous visitors get the first PUBLIC_JOB_LIMIT
-   * matches and `locked: true`; a signed-up visitor (x-firstlook-token) pages
-   * through everything.
+   * The public job grid, open to everyone (every job also has its own page for
+   * search engines). `signedIn` only tells the page to hide the sign-up prompts.
    */
   @Get('jobs')
   async list(
@@ -44,8 +41,8 @@ export class JobsController {
     @Headers('x-firstlook-token') token?: string,
   ) {
     const signedIn = await this.jobs.isSignedIn(token);
-    const limit = signedIn ? SIGNED_IN_PAGE : this.config.getOrThrow<number>('PUBLIC_JOB_LIMIT');
-    const offset = signedIn ? query.offset : 0;
+    const limit = PAGE_SIZE;
+    const offset = query.offset;
     const result = await this.jobs.search({
       q: query.q?.trim() || undefined,
       family: query.family,
@@ -57,13 +54,11 @@ export class JobsController {
       offset,
       limit,
     });
-    return { ...result, offset, limit, signedIn, locked: !signedIn && result.matching > limit };
+    return { ...result, offset, limit, signedIn };
   }
 
   /**
-   * One job for the detail modal. Not gated: the apply link points at the
-   * employer's own public page, so hiding it would only annoy visitors.
-   * Sign-up is driven by the grid limit instead.
+   * One job for the detail modal.
    */
   @Get('jobs/:id')
   async detail(@Param('id') id: string) {
