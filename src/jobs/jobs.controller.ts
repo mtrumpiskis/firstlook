@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
+import { SummariesService } from '../summaries/summaries.service.js';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { list } from './jobs.logic.js';
@@ -28,6 +29,7 @@ type SignupDto = z.infer<typeof signupSchema>;
 export class JobsController {
   constructor(
     private readonly jobs: JobsService,
+    private readonly summaries: SummariesService,
     private readonly config: ConfigService,
   ) {}
 
@@ -71,8 +73,21 @@ export class JobsController {
     return job;
   }
 
+  /**
+   * The AI summary of the employer's description, generated on first request
+   * (a few seconds) and stored. `status: 'unavailable'` carries the reason;
+   * the modal then points to the employer's page instead.
+   */
+  @Get('jobs/:id/summary')
+  async summary(@Param('id') id: string) {
+    if (!z.uuid().safeParse(id).success) throw new NotFoundException();
+    const result = await this.summaries.forJob(id);
+    if (!result) throw new NotFoundException();
+    return result;
+  }
+
   @Get('summary')
-  summary() {
+  counts() {
     return this.jobs.summary();
   }
 

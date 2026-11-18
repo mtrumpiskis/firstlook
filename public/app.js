@@ -234,7 +234,8 @@ function renderJob(job) {
   const imported = (job.history ?? []).some((h) => h.type === 'imported');
   const facts = [
     ['Location', job.location || job.region],
-    ['Remote', job.remote ? 'Yes' : /remote/i.test(job.location) ? 'Yes' : 'No'],
+    // "No" would contradict hybrid jobs: only say it when it is remote.
+    ['Remote', job.remote || /remote/i.test(job.location) ? 'Yes' : ''],
     ['Level', job.level],
     ['Area', job.family !== 'Other' ? job.family : ''],
     ['Department', job.department],
@@ -254,15 +255,66 @@ function renderJob(job) {
   $('job-nudge').hidden = Boolean(state.last?.signedIn);
 }
 
+// ---------- AI summary ----------
+
+const UNAVAILABLE_TEXT = {
+  busy: 'Summaries are busy right now. Try again in a few minutes, or read the full ad on the employer\'s page.',
+  no_description: 'We couldn\'t read a description for this job. The full ad is on the employer\'s page.',
+  failed: 'We couldn\'t summarise this job just now. The full ad is on the employer\'s page.',
+};
+
+function summaryList(title, items) {
+  if (!items?.length) return null;
+  return el('div', {}, el('h3', { textContent: title }), el('ul', {}, ...items.map((t) => el('li', { textContent: t }))));
+}
+
+function renderSummary(result) {
+  const box = $('job-summary');
+  const body = $('job-summary-body');
+  const fine = $('job-fine');
+  fine.textContent = 'The full description is on the employer\'s page.';
+  if (result === 'loading') {
+    box.hidden = false;
+    body.replaceChildren(
+      el('div', { className: 'summary-loading' }, el('div', { className: 'summary-line' }), el('div', { className: 'summary-line' }), el('div', { className: 'summary-line' })),
+      el('p', { className: 'summary-note', textContent: 'Reading the employer\'s job ad…' }),
+    );
+    return;
+  }
+  if (!result || (result.status === 'unavailable' && result.reason === 'disabled')) { box.hidden = true; return; }
+  box.hidden = false;
+  if (result.status !== 'ready') {
+    body.replaceChildren(el('p', { className: 'summary-note', textContent: UNAVAILABLE_TEXT[result.reason] ?? UNAVAILABLE_TEXT.failed }));
+    return;
+  }
+  const s = result.summary;
+  const chips = [s.salary, s.workArrangement, ...(s.languages ?? []).map((l) => `Speaks ${l}`)].filter(Boolean);
+  body.replaceChildren(...[
+    el('p', { className: 'summary-overview', textContent: s.overview }),
+    chips.length ? el('div', { className: 'summary-chips' }, ...chips.map((c) => el('span', { textContent: c }))) : null,
+    summaryList('What you\'ll do', s.responsibilities),
+    summaryList('What you need', s.requirements),
+    summaryList('Nice to have', s.niceToHave),
+    summaryList('Benefits', s.benefits),
+  ].filter(Boolean));
+  fine.textContent = 'Summary written by AI from the employer\'s ad. Check the details there before applying.';
+}
+
 let jobRequest = 0;
 async function openJob(id, preview) {
   const req = ++jobRequest;
+  const current = () => req === jobRequest && !$('job').hidden;
   if (preview) renderJob(preview);
+  renderSummary('loading');
   if ($('job').hidden) openDialog('job');
   try { history.replaceState(null, '', `#job=${id}`); } catch { /* ignore */ }
+  const path = `/api/jobs/${encodeURIComponent(id)}`;
+  api(`${path}/summary`)
+    .then((summary) => { if (current()) renderSummary(summary); })
+    .catch(() => { if (current()) renderSummary({ status: 'unavailable', reason: 'failed' }); });
   try {
-    const detail = await api(`/api/jobs/${encodeURIComponent(id)}`);
-    if (req === jobRequest && !$('job').hidden) renderJob(detail);
+    const detail = await api(path);
+    if (current()) renderJob(detail);
   } catch {
     if (!preview && req === jobRequest) closeDialog($('job'));
   }
