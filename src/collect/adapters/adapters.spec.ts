@@ -12,6 +12,15 @@ import {
 
 // Fixtures are trimmed copies of real responses (18 Nov 2026).
 
+describe('place', () => {
+  it('drops empty and repeated parts', async () => {
+    const { place } = await import('../types.js');
+    expect(place('Kyiv, , Ukraine')).toBe('Kyiv, Ukraine');
+    expect(place('Tbilisi, Tbilisi, Georgia')).toBe('Tbilisi, Georgia');
+    expect(place('Sliema, Malta /  / London, UK')).toBe('Sliema, Malta / London, UK');
+  });
+});
+
 describe('feed parsers', () => {
   it('greenhouse', () => {
     const [j] = parseGreenhouse(JSON.stringify({ jobs: [{ id: 8161410, title: ' AI  Engineer ', absolute_url: 'https://job-boards.greenhouse.io/betsson/jobs/8161410', location: { name: 'Stockholm' }, first_published: '2026-08-27T07:59:41-04:00', updated_at: '2026-09-11T10:42:40-04:00' }] }), 'betsson');
