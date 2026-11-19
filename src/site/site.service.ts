@@ -19,20 +19,33 @@ export class SiteService {
     return this.db.createQueryBuilder(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql()}`);
   }
 
-  /** The job a /jobs/<slug> URL points at (open or closed, never hidden), with its canonical path. */
+  /**
+   * The job a /jobs/<slug> URL points at (open or closed, never hidden), with
+   * its canonical path. A posting folded into another of the same role
+   * answers with that one, so its URL redirects to the shown job.
+   */
   async findJob(slug: string, prefix: string): Promise<{ id: string; companyId: string; path: string } | null> {
     if (prefix.length !== SHORT_ID_LENGTH) return null;
-    const rows = await this.db
+    // A range on the primary key: a LIKE on the id cast to text reads every row.
+    const rows = await this.jobRows('j.id BETWEEN :from AND :to', { from: `${prefix}-0000-0000-0000-000000000000`, to: `${prefix}-ffff-ffff-ffff-ffffffffffff` });
+    if (!rows.length) return null;
+    const withPaths = rows.map((r) => ({ id: r.id, companyId: r.companyId, groupedInto: r.groupedInto, path: jobPath(r) }));
+    const found = withPaths.find((r) => r.path === `/jobs/${slug}`) ?? withPaths[0];
+    if (found.groupedInto) {
+      const [primary] = await this.jobRows('j.id = :id', { id: found.groupedInto });
+      if (primary) return { id: primary.id, companyId: primary.companyId, path: jobPath(primary) };
+    }
+    return { id: found.id, companyId: found.companyId, path: found.path };
+  }
+
+  private jobRows(where: string, params: Record<string, string>) {
+    return this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j.id AS id', 'j.title AS title', 'j.companyId AS "companyId"', 'c.name AS company'])
-      // A range on the primary key: a LIKE on the id cast to text reads every row.
-      .where(`${shownSql()} AND j.id BETWEEN :from AND :to`, { from: `${prefix}-0000-0000-0000-000000000000`, to: `${prefix}-ffff-ffff-ffff-ffffffffffff` })
+      .select(['j.id AS id', 'j.title AS title', 'j.companyId AS "companyId"', 'j.groupedInto AS "groupedInto"', 'c.name AS company'])
+      .where(`${shownSql('j', { grouped: true })} AND ${where}`, params)
       .limit(10)
-      .getRawMany<{ id: string; title: string; companyId: string; company: string }>();
-    if (!rows.length) return null;
-    const withPaths = rows.map((r) => ({ id: r.id, companyId: r.companyId, path: jobPath(r) }));
-    return withPaths.find((r) => r.path === `/jobs/${slug}`) ?? withPaths[0];
+      .getRawMany<{ id: string; title: string; companyId: string; groupedInto: string | null; company: string }>();
   }
 
   /** Open jobs per family and region, for landing pages, link lists and the sitemap. */

@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Brackets, DataSource } from 'typeorm';
+import { Brackets, DataSource, In, IsNull } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
 import { displayStatus, historyEntry, httpUrl, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
-import { shownSql } from '../pipeline/location.js';
+import { joinLocations, shownSql } from '../pipeline/location.js';
 
 export interface JobQuery {
   q?: string;
@@ -104,8 +104,26 @@ export class JobsService {
     const matching = await qb.getCount();
     if (query.prefer && !query.regions?.length) qb.orderBy('CASE WHEN j.region = :prefer THEN 0 ELSE 1 END', 'ASC').setParameter('prefer', query.prefer);
     const rows = await qb.addOrderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST').addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
+    await this.withGroupLocations(rows.entities);
     const jobs = rows.entities.map((j, i) => this.card(j, rows.raw[i], now));
     return { matching, jobs };
+  }
+
+  /**
+   * A role posted several times is shown once (`groupedInto`): its card names
+   * every place it was posted for. Rewrites `location` on the given entities.
+   */
+  private async withGroupLocations(jobs: Job[]): Promise<void> {
+    if (!jobs.length) return;
+    const members = await this.db.getRepository(Job).find({
+      where: { groupedInto: In(jobs.map((j) => j.id)), removedAt: IsNull() },
+      select: { groupedInto: true, location: true },
+      order: { firstSeenAt: 'ASC', id: 'ASC' },
+    });
+    for (const j of jobs) {
+      const places = members.filter((m) => m.groupedInto === j.id).map((m) => m.location);
+      if (places.length) j.location = joinLocations([j.location, ...places]);
+    }
   }
 
   private card(j: Job, c: CompanyRaw | undefined, now: Date): JobCard {
@@ -128,6 +146,7 @@ export class JobsService {
       .getRawAndEntities();
     const job = row.entities[0];
     if (!job) return null;
+    await this.withGroupLocations([job]);
     const events = await this.db.getRepository(JobEvent).find({ where: { jobId: id }, order: { at: 'DESC', id: 'DESC' }, take: 20 });
     return {
       ...this.card(job, row.raw[0], now),

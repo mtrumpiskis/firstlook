@@ -84,13 +84,25 @@ export const OUTSIDE_EUROPE: string[] = RULES.filter((r) => !r.europe).map((r) =
 export const isShownRegion = (region: string) => !OUTSIDE_EUROPE.includes(region);
 
 /**
- * SQL for "shown on the site": not hidden by an admin, inside Europe, and from
- * a source still collected (a switched-off source's jobs would never close).
+ * An open job not confirmed by its feed for this long leaves the site: its
+ * source has been failing (a board that moved to another hiring system, a
+ * company that closed it) or kept it only because the board collapsed. It
+ * comes back as soon as a fetch sees it again.
+ */
+export const STALE_AFTER_DAYS = 7;
+
+/**
+ * SQL for "shown on the site": not hidden by an admin, inside Europe, from a
+ * source still collected (a switched-off source's jobs would never close),
+ * not stale, and not folded into another posting of the same role
+ * (`groupedInto`; pass `grouped: true` to keep those, e.g. to redirect them).
  * Constants only, no input.
  */
-export function shownSql(alias = 'j'): string {
+export function shownSql(alias = 'j', opts: { grouped?: boolean } = {}): string {
   return `${alias}.hidden = false AND ${alias}.region NOT IN (${OUTSIDE_EUROPE.map((r) => `'${r}'`).join(', ')})`
-    + ` AND EXISTS (SELECT 1 FROM sources src WHERE src.id = ${alias}.sourceId AND src.enabled = true)`;
+    + ` AND EXISTS (SELECT 1 FROM sources src WHERE src.id = ${alias}.sourceId AND src.enabled = true)`
+    + ` AND (${alias}.removedAt IS NOT NULL OR ${alias}.lastSeenAt > now() - interval '${STALE_AFTER_DAYS} days')`
+    + (opts.grouped ? '' : ` AND ${alias}.groupedInto IS NULL`);
 }
 
 /** The site's region for a visitor's ISO country code (Cloudflare's CF-IPCountry), if we cover it. */
@@ -129,3 +141,45 @@ export function normaliseText(value: string): string {
 export function fingerprint(companyId: string, title: string, region: string): string {
   return `${companyId}|${normaliseText(title)}|${region}`;
 }
+
+/**
+ * Employers often post one role several times: one requisition per city or
+ * per hire, or the same opening on two of their boards. Open jobs of one
+ * employer with the same title, region and department are one role on the
+ * site: the first seen (then lowest id, so the choice is stable) is shown, the
+ * others point at it. Stricter than the repost fingerprint: bracketed text
+ * stays ("Customer Support (German)" and "(Italian)" are different jobs), and
+ * the department keeps apart same-titled roles in different teams.
+ * Returns each job's primary id, or null for the job shown.
+ */
+export function groupDuplicates(jobs: { id: string; companyId: string; title: string; region: string; department: string; firstSeenAt: Date }[]): Map<string, string | null> {
+  const flat = (v: string) => normaliseText(v.replace(/[()]/g, ' '));
+  const keyOf = (j: (typeof jobs)[number]) => [j.companyId, flat(j.title), j.region, flat(j.department)].join('|');
+  const primary = new Map<string, (typeof jobs)[number]>();
+  for (const j of jobs) {
+    const p = primary.get(keyOf(j));
+    if (!p || j.firstSeenAt < p.firstSeenAt || (j.firstSeenAt.getTime() === p.firstSeenAt.getTime() && j.id < p.id)) primary.set(keyOf(j), j);
+  }
+  return new Map(jobs.map((j) => {
+    const p = primary.get(keyOf(j))!;
+    return [j.id, p.id === j.id ? null : p.id];
+  }));
+}
+
+/**
+ * One card's location for a role posted in several places: each distinct
+ * place once, in order. Past `max` places the rest is a count: a shop role
+ * posted for 180 towns must not fill the card.
+ */
+export function joinLocations(locations: string[], max = 3): string {
+  const places: string[] = [];
+  for (const l of locations.flatMap((x) => x.split(' / '))) {
+    const t = l.trim();
+    if (t && !places.some((p) => p.toLowerCase() === t.toLowerCase())) places.push(t);
+  }
+  const shown = places.slice(0, max).join(' / ');
+  return places.length > max ? `${shown} +${places.length - max} more` : shown;
+}
+
+/** The first place of a (possibly combined) location, for structured data. */
+export const firstPlace = (location: string) => location.split(' / ')[0].replace(/ \+\d+ more$/, '').trim();
