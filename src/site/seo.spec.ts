@@ -1,5 +1,5 @@
 import type { JobCard } from '../jobs/jobs.service.js';
-import { descriptionBody, jobCard, jobPage, listPage } from './render.js';
+import { agoText, descriptionBody, jobCard, jobPage, listPage } from './render.js';
 import {
   descriptionHtml, familyBySlug, idPrefixFromSlug, jobPath, jobPosting, jsonLd, landingHeading, landingPath, regionBySlug, slugify, truncate,
   type PostingInput,
@@ -44,7 +44,7 @@ describe('slugs and paths', () => {
 const posting = (over: Partial<PostingInput> = {}): PostingInput => ({
   title: 'AML Analyst', company: 'Betsson', companyDomain: 'betssongroup.com', logoUrl: 'https://firstlookroles.com/api/logos/betsson',
   externalId: 'R123', location: "St Julian's", region: 'Malta', remote: false, postedAt: new Date('2026-11-10T09:00:00Z'),
-  firstSeenAt: new Date('2026-11-10T10:00:00Z'), description: 'About the role\n\n- KYC\n- AML', url: 'https://firstlookroles.com/jobs/x', ...over,
+  firstSeenAt: new Date('2026-11-10T10:00:00Z'), openSince: new Date('2026-11-10T09:00:00Z'), description: 'About the role\n\n- KYC\n- AML', url: 'https://firstlookroles.com/jobs/x', ...over,
 });
 
 describe('jobPosting', () => {
@@ -68,6 +68,12 @@ describe('jobPosting', () => {
     expect(jobPosting(posting({ region: 'Remote', remote: true }))).toBeNull();
   });
 
+  it('leaves out roles first posted a year or more ago', () => {
+    const now = new Date('2026-11-19T12:00:00Z');
+    expect(jobPosting(posting({ openSince: new Date('2026-01-01T00:00:00Z') }), now)).not.toBeNull();
+    expect(jobPosting(posting({ openSince: new Date('2025-11-01T00:00:00Z') }), now)).toBeNull();
+  });
+
   it('escapes the description and cannot break out of its script tag', () => {
     expect(descriptionHtml('a <b>\n\nc')).toBe('<p>a &lt;b&gt;</p><p>c</p>');
     const out = jsonLd({ title: '</script><script>alert(1)</script>' });
@@ -79,7 +85,7 @@ describe('jobPosting', () => {
 const card = (over: Partial<JobCard> = {}): JobCard => ({
   id: ID, path: '/jobs/acme-x-3f2a9c1e', title: 'Analyst <img src=x onerror=alert(1)>', company: 'Acme & Co', companySlug: 'acme', logo: null,
   location: 'Malta', region: 'Malta', remote: false, family: 'Compliance', level: 'Mid', status: 'New', url: 'https://jobs.example.com/1',
-  firstSeenAt: '2026-11-18T05:00:00Z', linkedin: 'unknown', linkedinLagDays: null, ...over,
+  firstSeenAt: '2026-11-18T05:00:00Z', openSince: '2026-11-18T05:00:00Z', dateKind: 'seen', age: 'recent', linkedin: 'unknown', linkedinLagDays: null, ...over,
 });
 
 describe('render', () => {
@@ -91,6 +97,27 @@ describe('render', () => {
     expect(html).toContain('Analyst &lt;img src=x onerror=alert(1)&gt;');
     expect(html).toContain('Acme &amp; Co');
     expect(html).toContain('href="/jobs/acme-x-3f2a9c1e"');
+  });
+
+  it('dates backfilled and old roles from their first posting, with a flag', () => {
+    const html = jobCard(card({ firstSeenAt: '2025-09-01T08:00:00Z', openSince: '2025-09-01T08:00:00Z', dateKind: 'posted', age: 'very-old', status: 'Open' }), now);
+    expect(html).toContain('posted 15 months ago');
+    expect(html).not.toContain('first seen');
+    expect(html).toContain('Over a year old');
+    expect(jobCard(card(), now)).not.toContain('age-flag');
+  });
+
+  it('writes ages in days, months, then years', () => {
+    const at = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+    expect([agoText(at(0), now), agoText(at(1), now), agoText(at(45), now), agoText(at(120), now), agoText(at(3032), now)])
+      .toEqual(['today', 'yesterday', '45 days ago', '4 months ago', '8 years ago']);
+  });
+
+  it('warns on the page of an open old role', () => {
+    const job = { ...card({ openSince: '2026-05-01T08:00:00Z', dateKind: 'posted' as const, age: 'old' as const }), department: '', postedAt: null, lastSeenAt: '2026-11-18T05:00:00Z', closed: false, removedAt: null, externalId: 'R1', companyDomain: null, history: [] };
+    const html = jobPage({ job, description: null, summary: null, sameCompany: [], similar: [], similarLink: null, facetLinks: [], crumbs: [{ label: 'Home', href: '/' }], meta: { title: 't', description: 'd', path: '/jobs/x' } }, now);
+    expect(html).toContain('First posted on 1 May 2026, more than 90 days ago');
+    expect(html).toContain('<dt>First posted</dt>');
   });
 
   it('renders a closed job without an apply button, marked noindex', () => {

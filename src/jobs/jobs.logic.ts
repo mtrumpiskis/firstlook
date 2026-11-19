@@ -69,3 +69,31 @@ export function historyEntry(type: string, at: Date, changes: Record<string, unk
     .map(([field, [before, after]]) => `${FIELD_LABELS[field] ?? field}: ${show(before)} → ${show(after)}`);
   return { at: at.toISOString(), type, changes: lines };
 }
+
+/** A role first posted this many days ago or more is flagged as old. */
+export const OLD_AFTER_DAYS = 90;
+export const VERY_OLD_AFTER_DAYS = 365;
+export type JobAge = 'recent' | 'old' | 'very-old';
+
+/**
+ * How old the role is, from `openSince`: the earliest moment it is known to
+ * have been listed (a lower bound, so "90+ days old" is always true).
+ */
+export function jobAge(openSince: Date, now: Date): JobAge {
+  const days = (now.getTime() - openSince.getTime()) / 86_400_000;
+  if (days >= VERY_OLD_AFTER_DAYS) return 'very-old';
+  if (days >= OLD_AFTER_DAYS) return 'old';
+  return 'recent';
+}
+
+/**
+ * Which date the card can honestly print. `seen`: firstSeenAt is when we
+ * spotted the job ("first seen 2 days ago"). `posted`: the role is older than
+ * our sighting, either because a backfill dated it from the employer's posting
+ * date (firstSeenAt was set to postedAt) or because it is a repost of a role
+ * listed earlier; the card then says "posted 14 months ago" from openSince.
+ */
+export function dateKind(firstSeenAt: Date, postedAt: Date | null, openSince: Date): 'seen' | 'posted' {
+  if (postedAt && postedAt.getTime() === firstSeenAt.getTime()) return 'posted';
+  return openSince.getTime() < firstSeenAt.getTime() - 60_000 ? 'posted' : 'seen';
+}

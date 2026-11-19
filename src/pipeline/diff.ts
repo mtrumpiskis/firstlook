@@ -114,3 +114,19 @@ export function mergeDuplicates(jobs: RawJob[]): RawJob[] {
   }
   return [...byId.values()].map(({ places, ...j }) => ({ ...j, location: places.join(' / ') }));
 }
+
+/** Employer dates before this are feed junk (epoch zero, placeholder years). */
+const EARLIEST_PLAUSIBLE = Date.UTC(2000, 0, 1);
+
+/**
+ * The earliest moment a new job's role is known to have been listed: now, the
+ * employer's own posting date if earlier, or the `openSince` of the closed job
+ * it reposts (closed and posted again under a new id). Never later than the
+ * truth, so the age flags built on it never overstate.
+ */
+export function openSinceFor(now: Date, postedAt: Date | null, reposts: Date[] = []): Date {
+  let t = now.getTime();
+  if (postedAt && postedAt.getTime() >= EARLIEST_PLAUSIBLE) t = Math.min(t, postedAt.getTime());
+  for (const r of reposts) t = Math.min(t, r.getTime());
+  return new Date(t);
+}

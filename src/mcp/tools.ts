@@ -30,12 +30,13 @@ export class AgencyTools {
       regions: z.array(z.string()).max(20).optional().describe('Regions such as Malta, Cyprus, Gibraltar, Isle of Man, Remote'),
       levels: z.array(z.enum(LEVELS)).optional(),
       since: z.enum(['today', '7d']).optional().describe('Only jobs first seen today (Malta time) or in the last 7 days'),
+      age: z.enum(['recent', 'old']).optional().describe('recent: role first posted under 90 days ago; old: 90 days or more (often evergreen postings)'),
       limit: z.number().int().min(1).max(100).default(25),
       offset: z.number().int().min(0).default(0),
     }),
     annotations: { readOnlyHint: true },
   })
-  async searchJobs(input: { q?: string; family?: string; regions?: string[]; levels?: string[]; since?: 'today' | '7d'; limit: number; offset: number }, ctx: McpContext) {
+  async searchJobs(input: { q?: string; family?: string; regions?: string[]; levels?: string[]; since?: 'today' | '7d'; age?: 'recent' | 'old'; limit: number; offset: number }, ctx: McpContext) {
     requireCaller(ctx);
     return this.jobs.search({ ...input, offset: input.offset, limit: input.limit });
   }

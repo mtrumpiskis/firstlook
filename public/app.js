@@ -8,6 +8,7 @@ const STATUSES = ['New', 'Changed', 'Reposted'];
 // iGaming hubs first in the Location filter; the rest by number of jobs.
 const HUBS = ['Malta', 'Cyprus', 'Gibraltar', 'Isle of Man', 'Remote'];
 const SINCE = [['today', 'Today'], ['7d', 'Last 7 days'], ['any', 'Any time']];
+const AGES = [['recent', 'Under 90 days'], ['old', '90+ days old'], ['any', 'Any age']];
 
 const state = {
   q: '',
@@ -17,6 +18,7 @@ const state = {
   regions: new Set(),
   statuses: new Set(),
   since: 'any',
+  age: 'any',
   offset: 0,
   summary: null,
   last: null,
@@ -121,7 +123,13 @@ function renderFilterGroups() {
     since.append(pill(label, state.since === value, () => { state.since = value; refresh(); renderFilterGroups(); }));
   }
   box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: 'First seen' }), since));
-  const active = state.levels.size + state.regions.size + state.statuses.size + (state.since !== 'any' ? 1 : 0);
+  // Age of the role from its first posting (survives reposts), unlike "First seen".
+  const age = el('div', { className: 'group-options' });
+  for (const [value, label] of AGES) {
+    age.append(pill(label, state.age === value, () => { state.age = value; refresh(); renderFilterGroups(); }));
+  }
+  box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: 'Role age' }), age));
+  const active = state.levels.size + state.regions.size + state.statuses.size + (state.since !== 'any' ? 1 : 0) + (state.age !== 'any' ? 1 : 0);
   document.querySelectorAll('[data-filter-count]').forEach((n) => { n.textContent = active ? String(active) : ''; });
 }
 
@@ -136,6 +144,7 @@ function query(offset) {
   if (state.regions.size) p.set('regions', [...state.regions].join(','));
   if (state.statuses.size) p.set('statuses', [...state.statuses].join(','));
   if (state.since !== 'any') p.set('since', state.since);
+  if (state.age !== 'any') p.set('age', state.age);
   if (offset) p.set('offset', String(offset));
   return p.toString();
 }
@@ -219,6 +228,29 @@ function seenText(iso) {
   return days <= 1 ? 'first seen yesterday' : `first seen ${days} days ago`;
 }
 
+// "today", "yesterday", "12 days ago", "14 months ago", "3 years ago". Same as render.ts.
+function agoText(iso) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 60) return `${days} days ago`;
+  if (days < 730) return `${Math.round(days / 30.44)} months ago`;
+  return `${Math.floor(days / 365.25)} years ago`;
+}
+
+// "first seen" only when firstSeenAt is our own sighting; else when the role was first posted.
+const dateLine = (job) => (job.dateKind === 'posted' ? `posted ${agoText(job.openSince)}` : seenText(job.firstSeenAt));
+
+// openSince is a lower bound, so "90+ days old" always holds.
+function ageFlag(job) {
+  if (!job.age || job.age === 'recent') return null;
+  return el('span', {
+    className: `age-flag age-${job.age}`,
+    textContent: job.age === 'very-old' ? 'Over a year old' : '90+ days old',
+    title: `First posted ${dateText(job.openSince)}. Roles listed this long are often always-open postings.`,
+  });
+}
+
 function card(job) {
   const a = el('a', { className: 'card', href: job.path });
   // Plain click opens the detail modal; cmd/ctrl/middle click opens the job's own page.
@@ -238,7 +270,7 @@ function card(job) {
     top,
     el('div', {}, el('h3', { textContent: job.title }), el('div', { className: 'company', textContent: job.company })),
     el('div', { className: 'meta', textContent: where }),
-    el('div', { className: 'seen', textContent: seenText(job.firstSeenAt) }),
+    el('div', { className: 'seen' }, dateLine(job), ...(ageFlag(job) ? [' ', ageFlag(job)] : [])),
   );
   return a;
 }
@@ -264,6 +296,9 @@ function renderJob(job) {
   tag.hidden = !job.status || job.status === 'Open';
   if (!tag.hidden) { tag.className = `tag tag-${job.status.toLowerCase()}`; tag.textContent = job.status; }
   $('job-closed').hidden = !job.closed;
+  const old = !job.closed && job.age && job.age !== 'recent';
+  $('job-age').hidden = !old;
+  if (old) $('job-age').textContent = `First posted on ${dateText(job.openSince)}, ${job.age === 'very-old' ? 'over a year ago' : 'more than 90 days ago'}. Roles listed this long are often always-open postings, so check with the employer that it is still being filled.`;
   const apply = $('job-apply');
   apply.hidden = !job.url;
   if (job.url) apply.href = job.url;
@@ -279,6 +314,7 @@ function renderJob(job) {
     ['Area', job.family !== 'Other' ? job.family : ''],
     ['Department', job.department],
     ['Posted by employer', job.postedAt ? dateText(job.postedAt) : ''],
+    ['First posted', job.history && job.dateKind === 'posted' && job.openSince !== job.postedAt ? dateText(job.openSince) : ''],
     ['First seen', job.firstSeenAt && !imported && job.history ? dateTimeText(job.firstSeenAt) : ''],
     ['Last checked', job.lastSeenAt ? dateTimeText(job.lastSeenAt) : ''],
   ].filter(([, v]) => v);
@@ -387,7 +423,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('clear-filters').addEventListener('click', () => {
-  state.levels.clear(); state.regions.clear(); state.statuses.clear(); state.since = 'any';
+  state.levels.clear(); state.regions.clear(); state.statuses.clear(); state.since = 'any'; state.age = 'any';
   state.family = 'All'; state.unseen = false;
   renderFilterGroups(); refresh();
 });
