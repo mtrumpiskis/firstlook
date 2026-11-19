@@ -50,6 +50,18 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'QuinnBet', slug: 'quinnbet', segment: 'operator', hubs: ['Gibraltar', 'Ireland'], sources: [{ kind: 'bamboohr', key: 'quinnbet' }] },
   { name: 'Allwyn Lottery Solutions', slug: 'allwyn-lottery-solutions', domain: 'allwyn.com', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'workable', key: 'allwynls' }] },
   { name: 'Logifuture', slug: 'logifuture', domain: 'logifuture.com', segment: 'platform', hubs: ['Romania'], sources: [{ kind: 'workable', key: 'logifuture' }] },
+  { name: 'Platin Gaming', slug: 'platin-gaming', domain: 'platingaming.com', segment: 'operator', hubs: ['Malta'], sources: [{ kind: 'smartrecruiters', key: 'PlatinGaming' }] },
+  { name: 'bet365', slug: 'bet365', domain: 'bet365.com', segment: 'operator', hubs: ['Malta', 'UK'], sources: [{ kind: 'smartrecruiters', key: 'Bet3651' }] },
+  { name: 'JOI Gaming', slug: 'joi-gaming', domain: 'joigaming.eu', segment: 'operator', hubs: ['Malta'], sources: [{ kind: 'bamboohr', key: 'joigaming' }] },
+  { name: 'Rhino Entertainment', slug: 'rhino-entertainment', segment: 'operator', hubs: ['Malta', 'North Macedonia', 'Spain'], sources: [{ kind: 'workable', key: 'rhino-entertainment' }] },
+  { name: 'WPT Global', slug: 'wpt-global', domain: 'wptglobal.com', segment: 'operator', hubs: ['Malta', 'Spain', 'Poland', 'Portugal', 'UK'], sources: [{ kind: 'workable', key: 'wpt-global' }] },
+  { name: 'Game Lounge', slug: 'game-lounge', domain: 'gamelounge.com', segment: 'affiliate', hubs: ['Malta'], sources: [{ kind: 'bamboohr', key: 'gamelounge' }] },
+  { name: 'BetStarters', slug: 'betstarters', domain: 'betstarters.com', segment: 'platform', hubs: ['Malta'], sources: [{ kind: 'bamboohr', key: 'betstarters' }] },
+  { name: 'Stakemate', slug: 'stakemate', domain: 'stakemate.com', segment: 'operator', hubs: ['Malta', 'UK'], sources: [{ kind: 'workable', key: 'stakemate' }] },
+  { name: 'Bally’s Intralot', slug: 'ballys-intralot', domain: 'intralot.com', segment: 'supplier', hubs: ['Greece', 'Malta', 'UK'], sources: [{ kind: 'recruitee', key: 'ballysintralotsa' }] },
+  { name: 'Nordplay Group', slug: 'nordplay', domain: 'nordplay.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'teamtailor', key: 'careers.nordplay.com' }] },
+  { name: 'Finnplay', slug: 'finnplay', domain: 'finnplay.com', segment: 'supplier', hubs: ['Finland', 'Estonia'], sources: [{ kind: 'teamtailor', key: 'finnplay' }] },
+  { name: 'SkillOnNet', slug: 'skillonnet', domain: 'skillonnet.com', segment: 'operator', hubs: ['Cyprus', 'Greece', 'Portugal', 'Spain'], sources: [{ kind: 'teamtailor', key: 'skillonnet-1744715103' }] },
   { name: 'EveryMatrix', slug: 'everymatrix', domain: 'everymatrix.com', segment: 'platform', hubs: ['Malta', 'Romania'], sources: [{ kind: 'teamtailor', key: 'everymatrix' }] },
   { name: 'Gentoo Media', slug: 'gentoo-media', domain: 'gentoomedia.com', segment: 'affiliate', hubs: ['Malta'], sources: [{ kind: 'teamtailor', key: 'gentoomedia' }] },
   { name: 'Glitnor Group', slug: 'glitnor', domain: 'lckygroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'teamtailor', key: 'glitnor' }] },
@@ -82,7 +94,6 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Betclic Group', slug: 'betclic', domain: 'betclic.com', segment: 'operator', hubs: ['France', 'Malta', 'Portugal'], sources: [{ kind: 'breezy', key: 'betclic-group' }] },
   { name: 'LiveScore Group', slug: 'livescore', domain: 'livescore.com', segment: 'operator', hubs: ['UK', 'Malta'], sources: [{ kind: 'greenhouse', key: 'livescore9' }] },
   { name: 'tombola', slug: 'tombola', domain: 'tombola.co.uk', segment: 'operator', hubs: ['UK'], sources: [{ kind: 'teamtailor', key: 'tombola' }] },
-  { name: 'Norsk Tipping', slug: 'norsk-tipping', domain: 'norsk-tipping.no', segment: 'operator', hubs: ['Norway'], sources: [{ kind: 'teamtailor', key: 'norsktippingas' }] },
   { name: 'Coolbet', slug: 'coolbet', domain: 'coolbet.com', segment: 'operator', hubs: ['Estonia'], sources: [{ kind: 'teamtailor', key: 'coolbet' }] },
   { name: 'Allwyn UK', slug: 'allwyn-uk', domain: 'allwyn.co.uk', segment: 'operator', hubs: ['UK'], sources: [{ kind: 'workable', key: 'allwynuk' }] },
   { name: 'CoinPoker', slug: 'coinpoker', domain: 'coinpoker.com', segment: 'operator', hubs: ['Remote'], sources: [{ kind: 'teamtailor', key: 'coinpoker' }] },
@@ -154,6 +165,8 @@ export const WRONG_SOURCES: { kind: string; key: string; why: string }[] = [
 ];
 
 export const RETIRED_SLUGS: string[] = [
+  // Teamtailor `norsktippingas` is an unused template board (Swedish sample jobs from Aug 2020).
+  'norsk-tipping',
   'penn-interactive',
   'kalshi',
   'novig',
