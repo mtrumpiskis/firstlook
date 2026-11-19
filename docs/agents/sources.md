@@ -212,3 +212,38 @@ Gotchas: Workday answers 422 for an unknown tenant and 404 for a wrong site
 name. careers.flutteruki.com and careers.gamesglobal.com block headless
 Chrome (Cloudflare) but answer curl. Flutter UK&I really has only about 4
 jobs; it isn't broken.
+
+## Small hiring systems (19 Nov 2026)
+
+New adapters: **Recruitis** (key = subdomain; Allwyn group `allwyn`),
+**Rippling** (board slug; White Hat Gaming `whitehatgaming`), **Talentadore**
+(opaque board id from the employer's page, so it can't be guessed; ELK
+Studios `rR1TqSR`), **Factorial** (subdomain, HTML page; Kwiff `kwiff`).
+Also added on existing adapters: Zitro (Workday `zitrogames.wd103/ZITRO`) and
+Truevo (BambooHR `truevo`; the city is empty but `atsLocation` has the country).
+
+Left out:
+- BetMakers on Rippling (`betmakers`): 1 of 5 jobs is in Europe.
+- Personio `.com` serves the same `/xml` as `.de`. Some accounts switch the XML
+  off (Xtremepush, Premier Lotteries Ireland: 404), but the careers page's
+  `/search.json` still lists jobs, with no dates. Worth a fallback if
+  Xtremepush (a CRM vendor, 6 Dublin jobs) is wanted.
+- Jobylon: Zimpler has 0 jobs. Sage HR (Betby) is behind Cloudflare to curl
+  and headless Chrome; Betby's own page has 12 positions in `__NEXT_DATA__`
+  with no locations. Teamio (Allwyn Česko/Sazka on jobs.cz) needs an API key.
+- Merkur Group on Softgarden (`merkurgroup`, ~158 jobs; `gauselmann` has the
+  same roles under other ids): mostly arcade staff and apprenticeships.
+  AvatarUX on Zoho Recruit (`avatarux.zohorecruit.eu`, 2 Malta jobs).
+- Empty today: HiBob `gamesglobal`, `spribe`, `muchbetter`, `xpoint`,
+  `payretailers`. AstroPay's HiBob jobs are all in Latin America.
+
+Traps:
+- **HiBob `ballywulff` returns ads from "Elise.demo"**, HiBob's sample
+  company. As with Pinpoint's demo board, getting jobs back doesn't prove the
+  account is real.
+- TalentLyft: every subdomain answers, so every probe looks like a hit.
+- Slug collisions: Zoho `admiral`, `pinnacle`, `aspire`; Rippling `meridian`,
+  `aspire`; Join `lnw`, `atg`, `cherry`; Personio `eeg`; JazzHR `matchbook`;
+  Softgarden `merkur` (a newspaper). Zoho `scientificgames` is an India-only
+  dev centre; `bayesesports` and `inbet` only have sample or test jobs.
+- Jobvite and Dayforce probes (~560 guesses) found nothing new.

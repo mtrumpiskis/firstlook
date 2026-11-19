@@ -73,6 +73,7 @@ const GENERIC_POSTING = new RegExp(
     String.raw`\bopen candidac(y|ies)\b`,
     String.raw`\bfuture (opportunit(y|ies)|roles?|vacanc(y|ies)|openings?)\b`,
     String.raw`\btalent (pool|community|network|pipeline)\b`,
+    String.raw`^general interest\b`,
     String.raw`\bexpress(ion)?s? (of|your) interest\b`,
     String.raw`\bspeculative(ly)?\b`,
     String.raw`\bregister with us\b`,
