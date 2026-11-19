@@ -15,6 +15,7 @@ import { LogosModule } from './logos/logos.module.js';
 import { FirstlookMcpModule } from './mcp/firstlook-mcp.module.js';
 import { PipelineModule } from './pipeline/pipeline.module.js';
 import { SiteModule } from './site/site.module.js';
+import { VisitsModule } from './visits/visits.module.js';
 import { clientKey, DEFAULT_LIMIT } from './throttle.js';
 
 @Module({
@@ -49,6 +50,7 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     FirstlookMcpModule,
     SiteModule,
     ContactModule,
+    VisitsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

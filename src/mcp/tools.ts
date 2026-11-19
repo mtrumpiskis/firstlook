@@ -10,6 +10,7 @@ import { FAMILIES, LEVELS } from '../pipeline/classify.js';
 import { STALE_AFTER_DAYS } from '../pipeline/location.js';
 import { PipelineService } from '../pipeline/pipeline.service.js';
 import { JobsService, sha256 } from '../jobs/jobs.service.js';
+import { VisitsService } from '../visits/visits.service.js';
 import { WatchlistService } from '../watchlist/watchlist.service.js';
 import { requireAdmin, requireCaller } from './mcp-auth.js';
 
@@ -78,6 +79,7 @@ export class AdminTools {
     @InjectDataSource() private readonly db: DataSource,
     private readonly pipeline: PipelineService,
     private readonly watchlist: WatchlistService,
+    private readonly visits: VisitsService,
   ) {}
 
   @Tool({
@@ -164,6 +166,17 @@ export class AdminTools {
     const res = await this.db.getRepository(Job).update(jobId, patch);
     if (!res.affected) throw new NotFoundException('No such job');
     return this.db.getRepository(Job).findOneByOrFail({ id: jobId });
+  }
+
+  @Tool({
+    name: 'admin_site_stats',
+    description: 'Website visitors: unique visitors and page views per Malta day, today so far, visitors active in the last 5 minutes, top countries, referring sites and entry pages, and sign-ups. A visitor is counted once per day (no cookies; a daily-salted hash of IP and browser), so visitorDays sums daily uniques and a person returning on two days counts twice. Bots and link previews are not counted. The app restarting mid-day can count a visitor again that day.',
+    inputSchema: z.object({ days: z.number().int().min(1).max(365).default(30).describe('How many days back, today included') }),
+    annotations: { readOnlyHint: true },
+  })
+  async siteStats(input: { days: number }, ctx: McpContext) {
+    requireAdmin(ctx);
+    return this.visits.stats(input.days);
   }
 
   @Tool({
