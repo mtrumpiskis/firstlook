@@ -16,6 +16,7 @@ const jobsQuerySchema = z.object({
   regions: z.string().max(300).optional(),
   statuses: z.string().max(100).optional(),
   since: z.enum(['today', '7d', 'any']).optional(),
+  age: z.enum(['recent', 'old', 'any']).optional(),
   unseen: z.enum(['1', 'true']).optional(),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
@@ -56,6 +57,7 @@ export class JobsController {
       regions: list(query.regions),
       statuses: list(query.statuses),
       since: query.since === 'any' ? undefined : query.since,
+      age: query.age === 'any' ? undefined : query.age,
       unseen: Boolean(query.unseen),
       prefer: regionForCountry(country) ?? undefined,
       offset,

@@ -95,6 +95,10 @@ a.btn { display: inline-block; text-decoration: none; }
 .tag-new { background: #e7f0ff; color: #1d3f8f; }
 .tag-reposted { background: var(--sky); color: var(--navy); }
 .tag-changed { background: #eef1f6; color: var(--ink-2); }
+/* Roles first posted 90+ days / a year+ ago: a quiet warning, not an alarm. */
+.age-flag { display: inline-block; font: 600 11px/1 var(--body); padding: 4px 7px; border-radius: 999px; background: #fdf1e2; color: #8a4b0f; vertical-align: 1px; }
+.age-very-old { background: #fbe4d5; color: #7a3410; }
+.note.age-note { background: #fdf1e2; color: #6b3a0c !important; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; margin: 10px 0 0; }
 .skeleton { height: 178px; border-radius: 18px; background: linear-gradient(90deg, var(--paper), #eef1f6, var(--paper)); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 

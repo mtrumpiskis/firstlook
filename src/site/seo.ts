@@ -2,6 +2,7 @@
 // and the JobPosting structured data Google's job listings read.
 import { FAMILIES } from '../pipeline/classify.js';
 import { EUROPEAN_REGIONS, firstPlace } from '../pipeline/location.js';
+import { jobAge } from '../jobs/jobs.logic.js';
 
 export const SITE_URL = 'https://firstlookroles.com';
 
@@ -125,6 +126,7 @@ export interface PostingInput {
   remote: boolean;
   postedAt: Date | null;
   firstSeenAt: Date;
+  openSince: Date;
   description: string;
   url: string;
 }
@@ -139,10 +141,13 @@ export function descriptionHtml(text: string): string {
 
 /**
  * JobPosting for one open job, or null when Google's required fields cannot be
- * filled honestly (no description, or a remote job with no known country).
+ * filled honestly (no description, or a remote job with no known country), or
+ * when the role was first posted a year or more ago: Google asks for stale and
+ * evergreen postings to stay out of its job listings.
  */
-export function jobPosting(job: PostingInput): Record<string, unknown> | null {
+export function jobPosting(job: PostingInput, now = new Date()): Record<string, unknown> | null {
   if (!job.description) return null;
+  if (jobAge(job.openSince, now) === 'very-old') return null;
   const country = countryFor(job.region);
   const remoteOnly = job.region === 'Remote';
   if ((job.remote || remoteOnly) && !country) return null;
