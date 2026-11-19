@@ -6,6 +6,7 @@ Public website listing every open job at iGaming employers ("Every new iGaming j
 
 - `make dev-db` then `npm run start:dev`: Postgres on :5434 plus the app with watch mode (copy `.env.example` to `.env` first). `make dev` runs both in Docker instead.
 - `npm test` (Vitest, `*.spec.ts` next to sources), `npm run typecheck`, `npm run lint` (oxlint).
+- CI (`.github/workflows/ci.yml`: lint, typecheck, build, test, gitleaks) must be green before merging: check `gh pr checks <n>`. A lefthook pre-commit hook runs `gitleaks` on staged changes (`lefthook install` once per clone).
 - `npm run migration:generate -- src/database/migrations/<Name>` after any entity change, review it, commit it. `npm run migration:run` / `migration:show` against the `.env` database.
 - Prod on the Pi: `make up` (add `PROFILES=tunnel` for cloudflared), `make deploy`, `make logs`, `make psql`, `make db-backup`, `make db-restore FILE=...`. `make help` lists everything.
 
