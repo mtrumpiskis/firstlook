@@ -69,6 +69,17 @@ describe('descriptionRequest', () => {
     expect(req.extract('<nav>Menu</nav><span class="jobdescription"><p>Create slot art.</p></span><div class="applylink">Apply</div><div id="similar-jobs">More</div>')).toBe('Create slot art.');
   });
 
+  it('reads Recruitis, Rippling and Talentadore descriptions', () => {
+    const r = descriptionRequest(ref('recruitis', 'allwyn', '501583', 'https://jobs.recruitis.io/allwyn/501583-x'));
+    expect(r.url).toBe('https://allwyn.jobs.recruitis.io/api/jobs?id=501583');
+    expect(r.extract(JSON.stringify({ data: { id: '501583', description: '<p>Run partnerships.</p>' } }))).toBe('Run partnerships.');
+    const p = descriptionRequest(ref('rippling', 'whitehatgaming', 'u1', 'https://ats.rippling.com/whitehatgaming/jobs/u1'));
+    expect(p.extract(`<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { apiData: { jobPost: { description: { company: '<p>We are</p>', role: '<p>Own payments.</p>' } } } } } })}</script>`)).toBe('Own payments.');
+    const t = descriptionRequest(ref('talentadore', 'rR1TqSR', 'MlMNV', 'https://ats.talentadore.com/apply/x/Ab12'));
+    expect(t.url).toBe('https://ats.talentadore.com/positions/rR1TqSR/json?v=2');
+    expect(t.extract(JSON.stringify({ jobs: [{ id: 'other', description_html: '<p>No</p>' }, { id: 'MlMNV', description_html: '<p>Draw slots.</p>' }] }))).toBe('Draw slots.');
+  });
+
   it('cuts the Breezy page to the description block', () => {
     const req = descriptionRequest(ref('breezy', 'betclic-group', '1', 'https://betclic-group.breezy.hr/p/1'));
     expect(req.url).toBe('https://betclic-group.breezy.hr/p/1');

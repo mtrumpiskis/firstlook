@@ -183,6 +183,7 @@ describe('isGenericPosting', () => {
     'General Application for Game Presenter & Shuffler Roles - Malta Studios',
     'Join our Talent Pool – Software Engineering',
     'Join our Talent Community!',
+    'General Interest - Join Our Team',
     'JOIN THE PROPHETX TALENT NETWORK',
     'Sales / Commercial / Customer Success - Talent Pool',
     'Expression of Interest',
