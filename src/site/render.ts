@@ -176,6 +176,7 @@ ${body}
   </footer>
   <script src="/site.js" type="module"></script>
   <script src="/contact.js" type="module"></script>
+  <script src="/visit.js" type="module"></script>
 </body>
 </html>
 `;

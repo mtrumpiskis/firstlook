@@ -204,6 +204,26 @@ export class ContactMessage {
   @Column({ type: 'timestamptz', nullable: true }) handledAt: Date | null;
 }
 
+/**
+ * One visitor on one Malta day (see src/visits). The visitor is a hash of IP
+ * and browser with a salt kept only in memory for that day: no IP, no cookie,
+ * and no way to follow a person across days.
+ */
+@Entity('site_visits')
+export class SiteVisit {
+  @PrimaryColumn({ type: 'date' }) day: string;
+  @PrimaryColumn({ type: 'text' }) visitor: string;
+  /** Two-letter country from Cloudflare, or ''. */
+  @Column({ type: 'text', default: '' }) country: string;
+  /** The first page of the day, e.g. /igaming-jobs/malta. */
+  @Column({ type: 'text', default: '' }) entryPath: string;
+  /** The other site that sent them (host only), or '' for direct. */
+  @Column({ type: 'text', default: '' }) referrer: string;
+  @Column({ type: 'int', default: 1 }) pageviews: number;
+  @CreateDateColumn({ type: 'timestamptz' }) firstSeenAt: Date;
+  @Index() @Column({ type: 'timestamptz', default: () => 'now()' }) lastSeenAt: Date;
+}
+
 export const ENTITIES = [
   Company,
   Source,
@@ -217,4 +237,5 @@ export const ENTITIES = [
   JobDescription,
   CompanyLogo,
   ContactMessage,
+  SiteVisit,
 ];
