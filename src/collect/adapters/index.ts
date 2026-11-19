@@ -304,6 +304,34 @@ export function parseComeet(body: string, key: string): RawJob[] {
   });
 }
 
+/**
+ * Dayforce keys are "<client namespace>/<career site code>", e.g.
+ * "rankgroup/CANDIDATEPORTAL" (from jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL).
+ */
+export function dayforceBoard(key: string): { ns: string; site: string } {
+  const m = /^([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)$/.exec(key);
+  if (!m) throw new Error(`Bad Dayforce key "${key}"`);
+  return { ns: m[1], site: m[2] };
+}
+
+export function parseDayforce(body: string, key: string): RawJob[] {
+  const { ns, site } = dayforceBoard(key);
+  const data = JSON.parse(body) as { jobPostings?: any[] };
+  return (data.jobPostings ?? []).map((j) => {
+    // A venue ad can list many places; the sorted set is stable between reads.
+    const places = [...new Set<string>((j.postingLocations ?? []).map((l: any) => [clean(l.cityName), countryName(l.isoCountryCode)].filter(Boolean).join(', ')).filter(Boolean))].sort();
+    return {
+      externalId: String(j.jobPostingId),
+      title: clean(j.jobTitle),
+      location: place(places.join(' / ')),
+      remote: j.hasVirtualLocation === true,
+      department: '',
+      url: `https://jobs.dayforcehcm.com/en-GB/${ns}/${site}/jobs/${j.jobPostingId}`,
+      postedAt: j.isEvergreen === true ? null : toDate(j.postingStartTimestampUTC),
+    };
+  });
+}
+
 /** Lever keys are the board slug, prefixed "eu:" for boards on Lever's EU cluster. */
 export function leverUrl(key: string): string {
   const eu = key.startsWith('eu:');
@@ -343,6 +371,34 @@ export const ADAPTERS: Record<string, Adapter> = {
   hibob: single('hibob', (k) => `https://${enc(k)}.careers.hibob.com/api/job-ad`, parseHiBob, (k) => ({ headers: { companyidentifier: k } })),
   jobvite: single('jobvite', (k) => `https://jobs.jobvite.com/${enc(k)}/jobs`, parseJobvite),
   comeet: single('comeet', (k) => { const { uid, token } = cometBoard(k); return `https://www.comeet.co/careers-api/2.0/company/${enc(uid)}/positions?token=${enc(token)}&details=false`; }, parseComeet),
+  dayforce: {
+    kind: 'dayforce',
+    async fetch(key, get) {
+      // The search API answers 403 without a session cookie and the matching
+      // CSRF token. Pages of 25; `maxCount` is the total.
+      const { ns, site } = dayforceBoard(key);
+      const jar = new Map<string, string>();
+      const { csrfToken } = JSON.parse(await get('https://jobs.dayforcehcm.com/api/auth/csrf', { jar })) as { csrfToken?: string };
+      if (!csrfToken) throw new Error('Dayforce gave no CSRF token');
+      const headers = { 'x-csrf-token': csrfToken, referer: `https://jobs.dayforcehcm.com/en-GB/${ns}/${site}` };
+      const bodies: string[] = [];
+      const jobs: RawJob[] = [];
+      for (let page = 0; page < 40; page++) {
+        const body = await get(`https://jobs.dayforcehcm.com/api/geo/${enc(ns)}/jobposting/search`, {
+          method: 'POST',
+          body: JSON.stringify({ clientNamespace: ns, jobBoardCode: site, cultureCode: 'en-GB', distanceUnit: 0, exactLocationOnly: false, paginationStart: jobs.length }),
+          headers,
+          jar,
+        });
+        bodies.push(body);
+        const batch = parseDayforce(body, key);
+        jobs.push(...batch);
+        const total = (JSON.parse(body) as { maxCount?: number }).maxCount ?? 0;
+        if (!batch.length || jobs.length >= total) break;
+      }
+      return { body: bodies.join('\n'), jobs };
+    },
+  },
   pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
   workable: { ...single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable), proxied: true },

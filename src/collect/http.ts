@@ -24,11 +24,18 @@ export function makeFetcher(userAgent: string, timeoutMs = 20_000, fetchImpl?: t
   return async (url: string, init?: FetchInit) => {
     const res = await publicFetch(url, {
       method: init?.method ?? 'GET',
-      headers: { 'user-agent': userAgent, accept: ACCEPT, ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}), ...init?.headers },
+      headers: { 'user-agent': userAgent, accept: ACCEPT, ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(init?.jar?.size ? { cookie: [...init.jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...init?.headers },
       body: init?.body,
       timeoutMs,
       maxBytes: MAX_RESPONSE_BYTES,
     }, fetchImpl);
+    if (init?.jar) {
+      for (const line of res.headers.getSetCookie?.() ?? []) {
+        const [pair] = line.split(';');
+        const eq = pair.indexOf('=');
+        if (eq > 0) init.jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+      }
+    }
     check(res.status, url);
     return new TextDecoder().decode(res.body!);
   };

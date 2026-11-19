@@ -40,6 +40,7 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Pragmatic Play', slug: 'pragmatic-play', domain: 'pragmaticplay.com', segment: 'supplier', hubs: ['Malta', 'Bulgaria', 'Gibraltar'], sources: [{ kind: 'jobvite', key: 'pragmaticplay' }] },
   { name: 'evoke (888)', slug: 'evoke', domain: 'evokegaming.com', segment: 'operator', hubs: ['Gibraltar', 'UK', 'Romania'], sources: [{ kind: 'comeet', key: 'E2.001/2E1E65019E98A3E6519E98A311461427' }] },
   { name: 'Paysafe', slug: 'paysafe', domain: 'paysafe.com', segment: 'payments', hubs: ['Bulgaria', 'Ireland', 'UK'], sources: [{ kind: 'hibob', key: 'paysafe' }] },
+  { name: 'Rank Group', slug: 'rank-group', domain: 'rank.com', segment: 'operator', hubs: ['UK', 'Spain', 'Gibraltar'], sources: [{ kind: 'dayforce', key: 'rankgroup/CANDIDATEPORTAL' }] },
   { name: 'EveryMatrix', slug: 'everymatrix', domain: 'everymatrix.com', segment: 'platform', hubs: ['Malta', 'Romania'], sources: [{ kind: 'teamtailor', key: 'everymatrix' }] },
   { name: 'Gentoo Media', slug: 'gentoo-media', domain: 'gentoomedia.com', segment: 'affiliate', hubs: ['Malta'], sources: [{ kind: 'teamtailor', key: 'gentoomedia' }] },
   { name: 'Glitnor Group', slug: 'glitnor', domain: 'lckygroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'teamtailor', key: 'glitnor' }] },

@@ -25,7 +25,6 @@ Traps found on the way:
 
 | Employer | ATS | Board |
 | --- | --- | --- |
-| Rank Group | Dayforce | jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL |
 | ELK Studios | Talentadore | ats.talentadore.com |
 | Betby | Sage HR | talent.sage.hr |
 | Allwyn (group) | Recruitis | allwyn.jobs.recruitis.io |
@@ -38,10 +37,11 @@ Now supported (19 Nov 2026): Pragmatic Play (Jobvite `pragmaticplay`, HTML list,
 no dates), evoke/888 (Comeet `E2.001/<token>`, token read off jobs.888.com),
 Paysafe (HiBob `paysafe`, needs a `companyidentifier` header). AstroPay (HiBob,
 only Argentina/Uruguay roles) and PayRetailers (HiBob, 0 jobs) were left out.
-**Dayforce (Rank) is not built:** its search API (`POST
-/api/geo/<ns>/jobposting/search`) answers 403 unless the call carries the
-cookie and `x-csrf-token` from `GET /api/auth/csrf`, and our fetcher has no
-cookie jar. Rank is ~190 jobs, mostly Mecca/Grosvenor venue staff.
+Rank Group is on Dayforce (`rankgroup/CANDIDATEPORTAL`): the search API answers
+403 without the cookie and `x-csrf-token` from `GET /api/auth/csrf`, so the
+adapter uses the fetcher's cookie jar (`FetchInit.jar`, direct fetcher only).
+187 jobs on 19 Nov, mostly Mecca/Grosvenor venue staff; Mauritius and South
+Africa roles are collected but hidden by the Europe-only filter.
 
 ## Blocks and what gets past them (tested 18 Nov 2026)
 
