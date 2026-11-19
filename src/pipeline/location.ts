@@ -166,12 +166,20 @@ export function groupDuplicates(jobs: { id: string; companyId: string; title: st
   }));
 }
 
-/** One card's location for a role posted in several places: each distinct place once, in order. */
-export function joinLocations(locations: string[]): string {
+/**
+ * One card's location for a role posted in several places: each distinct
+ * place once, in order. Past `max` places the rest is a count: a shop role
+ * posted for 180 towns must not fill the card.
+ */
+export function joinLocations(locations: string[], max = 3): string {
   const places: string[] = [];
   for (const l of locations.flatMap((x) => x.split(' / '))) {
     const t = l.trim();
     if (t && !places.some((p) => p.toLowerCase() === t.toLowerCase())) places.push(t);
   }
-  return places.join(' / ');
+  const shown = places.slice(0, max).join(' / ');
+  return places.length > max ? `${shown} +${places.length - max} more` : shown;
 }
+
+/** The first place of a (possibly combined) location, for structured data. */
+export const firstPlace = (location: string) => location.split(' / ')[0].replace(/ \+\d+ more$/, '').trim();
