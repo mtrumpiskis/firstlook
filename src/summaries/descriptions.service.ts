@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
+import { makeChromeFetcher, makeFetcher } from '../collect/http.js';
 import type { Fetcher } from '../collect/types.js';
 import type { AppConfig } from '../config.js';
 import { Company, Job, JobDescription, JobSummary, Source } from '../entities/index.js';
@@ -44,6 +44,7 @@ export class DescriptionsService {
   private readonly logger = new Logger(DescriptionsService.name);
   private readonly get: Fetcher;
   private readonly proxiedGet: Fetcher;
+  private readonly chromeGet: Fetcher;
   private readonly perRun: number;
   private readonly inflight = new Map<string, Promise<string | null>>();
   private readonly limiter = new Limiter(CONCURRENCY, MAX_QUEUED);
@@ -54,7 +55,8 @@ export class DescriptionsService {
   ) {
     this.get = makeFetcher(config.get('USER_AGENT', { infer: true }));
     const proxy = config.get('SCRAPER_PROXY_URL', { infer: true });
-    this.proxiedGet = proxy ? makeProxiedFetcher(proxy) : this.get;
+    this.proxiedGet = proxy ? makeChromeFetcher(proxy) : this.get;
+    this.chromeGet = makeChromeFetcher();
     this.perRun = config.get('DESCRIPTION_FETCH_PER_RUN', { infer: true });
   }
 
@@ -137,7 +139,7 @@ export class DescriptionsService {
     let description: string | null = null;
     try {
       const req = descriptionRequest(job);
-      const body = await (req.proxied ? this.proxiedGet : this.get)(req.url, req.headers ? { headers: req.headers } : undefined);
+      const body = await (req.proxied ? this.proxiedGet : req.chrome ? this.chromeGet : this.get)(req.url, req.headers ? { headers: req.headers } : undefined);
       description = usableDescription(req.extract(body));
     } catch (error) {
       this.logger.warn(`Description fetch failed for job ${job.id} (${job.kind}): ${(error as Error).message}`);

@@ -247,3 +247,25 @@ Traps:
   Softgarden `merkur` (a newspaper). Zoho `scientificgames` is an India-only
   dev centre; `bayesesports` and `inbet` only have sample or test jobs.
 - Jobvite and Dayforce probes (~560 guesses) found nothing new.
+
+## Workday 429 and the Big Bet Jobs gap check (19 Nov 2026)
+
+- **Workday answered Node's `fetch` with 429 from the Pi on every run** while
+  curl from the same host got 200: it blocks by client fingerprint, not IP.
+  Flutter International, Light & Wonder, Lottomatica, Aristocrat and Zitro
+  never collected; older Workday boards only kept jobs from before. Workday
+  now goes through impit's Chrome fingerprint without a proxy (`chrome: true`
+  on the adapter and the description request; `makeChromeFetcher` in
+  `src/collect/http.ts`). A source that keeps failing shows in the prod logs
+  as `failed: HTTP 429` and `Stale for 7+ days, jobs hidden`.
+- Employers bigbetjobs.com lists that we didn't, found through its apply links:
+  added Digitain (BambooHR `digitainsoftware`), Sporty Group (Greenhouse
+  `sportygroup`), Midnite (Ashby `midnite`), Green Tomato Media (BambooHR
+  `greentomatomedialimited`), Growth Leads (BambooHR `growthleads`), BV Group
+  (HiBob `bvgroup`), Spotlight Sports Group (Workable `spotlightsportsgroup`),
+  Campeón Gaming (Workable `campeon-gaming`).
+- Left out: Fairplay Sports Media (Workday `ogmgroup.wd3/FPM`, 11 jobs, mostly
+  "Waterloo" and North America), Digi Outsource (76 of 78 in Cape Town),
+  Pin-Up and Stars Partners (own pages), SoftConstruct (PeopleForce,
+  `peopleforce.softconstruct.com`, unsupported), FDJ United/Kindred (own
+  site `careers.fdjunited.com`), William Hill (Avature, see above).

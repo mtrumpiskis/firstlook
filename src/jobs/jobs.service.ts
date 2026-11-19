@@ -6,13 +6,19 @@ import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
 import { dateKind, displayStatus, historyEntry, httpUrl, jobAge, linkedinState, maltaMidnight, MIXED_ORDER_SQL, mixedOrderParams, OLD_AFTER_DAYS, STATUS_WINDOW_DAYS, type HistoryEntry, type JobAge } from './jobs.logic.js';
 import { joinLocations, shownSql } from '../pipeline/location.js';
+import { FILTER_EXCLUDED_LANGUAGES } from '../pipeline/languages.js';
 import { hiringActivity, HIRING_WINDOW_DAYS, type HiringActivity } from './hiring.js';
+
+/** A language needs this many open jobs to get a filter pill. */
+const MIN_LANGUAGE_JOBS = 3;
 
 export interface JobQuery {
   q?: string;
   family?: string;
   levels?: string[];
   regions?: string[];
+  /** Jobs asking for any of these spoken languages (canonical names). */
+  languages?: string[];
   statuses?: string[];
   since?: 'today' | '7d';
   /** recent: first posted under OLD_AFTER_DAYS ago; old: at least that. */
@@ -99,6 +105,7 @@ export class JobsService {
     else if (!query.q && !query.allFamilies) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES });
     if (query.levels?.length) qb.andWhere('j.level IN (:...levels)', { levels: query.levels });
     if (query.regions?.length) qb.andWhere('j.region IN (:...regions)', { regions: query.regions });
+    if (query.languages?.length) qb.andWhere('j.languages && CAST(:languages AS text[])', { languages: query.languages });
     if (query.companyId) qb.andWhere('j.companyId = :companyId', { companyId: query.companyId });
     if (query.unseen) qb.andWhere('j.linkedinCheckedAt IS NOT NULL AND j.linkedinSeenAt IS NULL');
     if (query.since === 'today') qb.andWhere('j.firstSeenAt >= :since', { since: maltaMidnight(now) });
@@ -182,6 +189,15 @@ export class JobsService {
     const base = () => this.db.createQueryBuilder(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql()}`);
     const families = await base().select('j.family', 'name').addSelect('COUNT(*)::int', 'count').groupBy('j.family').orderBy('count', 'DESC').getRawMany<{ name: string; count: number }>();
     const regions = await base().select('j.region', 'name').addSelect('COUNT(*)::int', 'count').groupBy('j.region').orderBy('count', 'DESC').getRawMany<{ name: string; count: number }>();
+    // English is left out: nearly every job asks for it. Rare languages too, so the group stays short.
+    const languages = await this.db
+      .createQueryBuilder()
+      .select('l.name', 'name').addSelect('COUNT(*)::int', 'count')
+      .from((sub) => sub.select('unnest(j.languages)', 'name').from(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql()}`), 'l')
+      .where('l.name NOT IN (:...excluded)', { excluded: FILTER_EXCLUDED_LANGUAGES })
+      .groupBy('l.name').having('COUNT(*) >= :min', { min: MIN_LANGUAGE_JOBS })
+      .orderBy('count', 'DESC').addOrderBy('l.name')
+      .getRawMany<{ name: string; count: number }>();
     const { companies } = (await base().select('COUNT(DISTINCT j.companyId)::int', 'companies').getRawOne<{ companies: number }>()) ?? { companies: 0 };
     const { checked } = (await base().select('COUNT(*)::int', 'checked').andWhere('j.linkedinCheckedAt IS NOT NULL').getRawOne<{ checked: number }>()) ?? { checked: 0 };
     const last = await this.db.getRepository(Source).createQueryBuilder('s').select('MAX(s.lastOkAt)', 'at').getRawOne<{ at: Date | null }>();
@@ -191,6 +207,7 @@ export class JobsService {
       companies,
       families,
       regions,
+      languages,
       linkedinChecked: checked > 0,
       updatedAt: last?.at ? new Date(last.at).toISOString() : null,
     };
