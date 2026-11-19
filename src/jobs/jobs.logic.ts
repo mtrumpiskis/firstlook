@@ -97,3 +97,29 @@ export function dateKind(firstSeenAt: Date, postedAt: Date | null, openSince: Da
   if (postedAt && postedAt.getTime() === firstSeenAt.getTime()) return 'posted';
   return openSince.getTime() < firstSeenAt.getTime() - 60_000 ? 'posted' : 'seen';
 }
+
+/**
+ * Feed order: newest first, but one employer's batch must not fill a page
+ * (a source's hourly run or first collection lands dozens of roles at once).
+ * Each job is sorted by an "effective" first-seen time: its company's 2nd
+ * newest role in the list counts MIX_COMPANY_STEP_HOURS older, the 3rd twice
+ * that, and so on; plus up to MIX_JITTER_HOURS of seeded noise so equal-time
+ * roles shuffle. The seed is the UTC hour, so offset pages stay consistent
+ * between requests (the list already shifts every hourly run).
+ */
+export const MIX_COMPANY_STEP_HOURS = 6;
+export const MIX_JITTER_HOURS = 12;
+
+export const mixSeed = (now: Date) => now.toISOString().slice(0, 13);
+
+/** ORDER BY expression (ascending) for table alias `j`; needs :mixSeed, :mixStep, :mixJitter. */
+export const MIXED_ORDER_SQL =
+  `EXTRACT(EPOCH FROM j.firstSeenAt)`
+  + ` - (ROW_NUMBER() OVER (PARTITION BY j.companyId ORDER BY j.firstSeenAt DESC, j.id) - 1) * :mixStep`
+  + ` - (abs(hashtext(j.id::text || :mixSeed)::bigint) / 2147483648.0) * :mixJitter`;
+
+export const mixedOrderParams = (now: Date) => ({
+  mixSeed: mixSeed(now),
+  mixStep: MIX_COMPANY_STEP_HOURS * 3600,
+  mixJitter: MIX_JITTER_HOURS * 3600,
+});

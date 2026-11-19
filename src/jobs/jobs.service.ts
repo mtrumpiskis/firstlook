@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, IsNull } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
-import { dateKind, displayStatus, historyEntry, httpUrl, jobAge, linkedinState, maltaMidnight, OLD_AFTER_DAYS, STATUS_WINDOW_DAYS, type HistoryEntry, type JobAge } from './jobs.logic.js';
+import { dateKind, displayStatus, historyEntry, httpUrl, jobAge, linkedinState, maltaMidnight, MIXED_ORDER_SQL, mixedOrderParams, OLD_AFTER_DAYS, STATUS_WINDOW_DAYS, type HistoryEntry, type JobAge } from './jobs.logic.js';
 import { joinLocations, shownSql } from '../pipeline/location.js';
 import { hiringActivity, HIRING_WINDOW_DAYS, type HiringActivity } from './hiring.js';
 
@@ -80,7 +80,7 @@ export const sha256 = (value: string) => createHash('sha256').update(value).dige
 export class JobsService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  /** Open, visible jobs matching the query, newest first (the preferred region's first, if set). */
+  /** Open, visible jobs matching the query, newest first with employers mixed (see MIXED_ORDER_SQL; the preferred region's first, if set). */
   async search(query: JobQuery, now = new Date()): Promise<{ matching: number; jobs: JobCard[] }> {
     const qb = this.db
       .createQueryBuilder(Job, 'j')
@@ -115,7 +115,10 @@ export class JobsService {
     }
     const matching = await qb.getCount();
     if (query.prefer && !query.regions?.length) qb.orderBy('CASE WHEN j.region = :prefer THEN 0 ELSE 1 END', 'ASC').setParameter('prefer', query.prefer);
-    const rows = await qb.addOrderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST').addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
+    // Company pages stay strictly newest first; the main feed mixes employers.
+    if (query.companyId) qb.addOrderBy('j.firstSeenAt', 'DESC').addOrderBy('j.postedAt', 'DESC', 'NULLS LAST');
+    else qb.addOrderBy(MIXED_ORDER_SQL, 'DESC').setParameters(mixedOrderParams(now));
+    const rows = await qb.addOrderBy('j.id').offset(query.offset).limit(query.limit).getRawAndEntities();
     await this.withGroupLocations(rows.entities);
     const jobs = rows.entities.map((j, i) => this.card(j, rows.raw[i], now));
     return { matching, jobs };

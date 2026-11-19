@@ -1,5 +1,5 @@
 import { likeLiteral } from './jobs.service.js';
-import { dateKind, displayStatus, historyEntry, jobAge, httpUrl, linkedinState, list, maltaMidnight } from './jobs.logic.js';
+import { dateKind, displayStatus, historyEntry, jobAge, httpUrl, linkedinState, list, maltaMidnight, MIX_COMPANY_STEP_HOURS, MIX_JITTER_HOURS, mixedOrderParams, mixSeed } from './jobs.logic.js';
 
 describe('jobs logic', () => {
   const now = new Date('2026-11-18T10:00:00Z');
@@ -76,5 +76,15 @@ describe('job age', () => {
     expect(dateKind(daysAgo(1), null, daysAgo(200))).toBe('posted');
     // New job whose employer date is older than our sighting.
     expect(dateKind(daysAgo(1), daysAgo(120), daysAgo(120))).toBe('posted');
+  });
+});
+
+describe('mixed feed order', () => {
+  it('seeds by UTC hour so pages stay consistent within the hour', () => {
+    expect(mixSeed(new Date('2026-11-19T10:05:00Z'))).toBe(mixSeed(new Date('2026-11-19T10:59:59Z')));
+    expect(mixSeed(new Date('2026-11-19T10:59:59Z'))).not.toBe(mixSeed(new Date('2026-11-19T11:00:00Z')));
+  });
+  it('passes the step and jitter in seconds', () => {
+    expect(mixedOrderParams(new Date('2026-11-19T10:00:00Z'))).toMatchObject({ mixStep: MIX_COMPANY_STEP_HOURS * 3600, mixJitter: MIX_JITTER_HOURS * 3600 });
   });
 });
