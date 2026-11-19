@@ -1,5 +1,9 @@
 import {
   ADAPTERS,
+  parseRecruitis,
+  parseRippling,
+  parseTalentadore,
+  parseFactorial,
   parseSuccessFactors,
   successFactorsTotal,
   parseAshby,
@@ -337,5 +341,75 @@ describe('parseSuccessFactors', () => {
     expect(urls).toEqual(['https://jobs.feg.eu/search/?q=&startrow=0', 'https://jobs.feg.eu/search/?q=&startrow=2']);
     expect(result.jobs).toHaveLength(2);
     await expect(ADAPTERS.successfactors.fetch('jobs.feg.eu/../x', async () => '')).rejects.toThrow('Bad SuccessFactors key');
+  });
+});
+
+describe('parseRecruitis', () => {
+  // Trimmed from allwyn.jobs.recruitis.io/api/jobs.
+  const body = JSON.stringify({ data: [
+    { id: 501583, title: 'Global Partnerships Coordinator', company: 'Allwyn', location: 'Praha', postedAt: '2026-11-18T13:24:40+01:00', shortDesc: '<p>…</p>' },
+    { id: 501306, title: 'Group Data Architect', company: 'Allwyn', location: 'Prague, London, Luzern, Vienna, Atény', postedAt: '2026-11-10T09:00:00+01:00' },
+  ], meta: { entries_total: 2 } });
+  it('reads jobs, one place per listed city, with a working link', () => {
+    const jobs = parseRecruitis(body, 'allwyn');
+    expect(jobs[0]).toMatchObject({ externalId: '501583', title: 'Global Partnerships Coordinator', location: 'Praha', url: 'https://jobs.recruitis.io/allwyn/501583-global-partnerships-coordinator' });
+    expect(jobs[0].postedAt?.toISOString()).toBe('2026-11-18T12:24:40.000Z');
+    expect(jobs[1].location).toBe('Prague / London / Luzern / Vienna / Atény');
+  });
+});
+
+describe('parseRippling', () => {
+  // Trimmed from ats.rippling.com/api/v2/board/whitehatgaming/jobs.
+  const body = JSON.stringify({ items: [
+    { id: 'b0ff08a5-82c8-4211-88df-87c2b6759afd', name: 'Product Owner - Payments & Risk', url: 'https://ats.rippling.com/whitehatgaming/jobs/b0ff08a5-82c8-4211-88df-87c2b6759afd', department: { name: 'Product' }, locations: [{ name: 'Remote', country: 'Spain', countryCode: 'ES', city: null, workplaceType: 'REMOTE' }] },
+    { id: 'c1', name: 'CRM Executive', url: 'https://ats.rippling.com/whitehatgaming/jobs/c1', department: { name: 'Marketing' }, locations: [{ name: 'Sliema', country: 'Malta', city: 'Sliema', workplaceType: 'ON_SITE' }] },
+  ], page: 0, totalItems: 2, totalPages: 1 });
+  it('reads jobs with their places and remote flag', () => {
+    const jobs = parseRippling(body);
+    expect(jobs[0]).toMatchObject({ externalId: 'b0ff08a5-82c8-4211-88df-87c2b6759afd', location: 'Spain', remote: true, department: 'Product', postedAt: null });
+    expect(jobs[1]).toMatchObject({ location: 'Sliema, Malta', remote: false });
+  });
+});
+
+describe('parseTalentadore', () => {
+  // Trimmed from ats.talentadore.com/positions/rR1TqSR/json?v=2.
+  const body = JSON.stringify({ version: 2, jobs: [
+    { id: 'MlMNV', name: '2D Game Artist', link: 'https://ats.talentadore.com/apply/2d-game-artist/Ab12', business_unit_name: 'ELK Studios AB', updated: '2026-10-01T08:00:00Z', start_date: '2026-11-19T17:35:13Z', city: 'Stockholm', country: 'Sweden', description_html: '<p>Draw</p>' },
+  ] });
+  it('dates jobs from "updated", not the request-time start date', () => {
+    const [job] = parseTalentadore(body);
+    expect(job).toMatchObject({ externalId: 'MlMNV', title: '2D Game Artist', location: 'Stockholm, Sweden', department: 'ELK Studios AB' });
+    expect(job.postedAt?.toISOString()).toBe('2026-10-01T08:00:00.000Z');
+  });
+});
+
+describe('parseFactorial', () => {
+  // Trimmed from kwiff.factorial.com.
+  const html = `<div data-target='job-filters.officeGroup'>
+<div class='mb-12'><div class='mb-2 sm:mb-4'><h3 class="text-xl sm:text-xl2 font-bold">London
+</h3></div>
+<ul class='w-full text-left'>
+<li class='job-offer-item w-full' data-is-remote='false' data-job-postings-url='https://kwiff.factorial.com/job_posting/backend-engineer-318383' data-location-key='city:london'>
+<span class='md:w-3/6'><div class="text-sm sm:text-base leading-xs font-bold text-gray-500 text-left">Backend Engineer
+</div></span>
+<div class='flex-grow md:w-1/6'><div class="text-sm leading-sm font-normal text-gray-350 text-left">Engineering
+</div></div>
+<div class='flex-grow md:w-1/6'><div class="text-sm leading-sm font-normal text-gray-350 text-left">Hybrid
+</div></div>
+</li></ul></div></div>
+<div data-target='job-filters.officeGroup'>
+<div class='mb-12'><h3 class="text-xl">Msida</h3>
+<ul><li class='job-offer-item w-full' data-is-remote='true' data-job-postings-url='https://kwiff.factorial.com/job_posting/crm-manager-318400'>
+<div class="text-sm font-bold">CRM Manager &amp; Analyst</div><div class="text-sm text-gray-350">Marketing</div><div class="text-sm text-gray-350">Remote</div>
+</li></ul></div></div>`;
+  it('reads jobs under their office heading', () => {
+    const jobs = parseFactorial(html);
+    expect(jobs.map((j) => [j.externalId, j.title, j.location, j.department, j.remote])).toEqual([
+      ['318383', 'Backend Engineer', 'London', 'Engineering', false],
+      ['318400', 'CRM Manager & Analyst', 'Msida', 'Marketing', true],
+    ]);
+  });
+  it('refuses a key that is not a subdomain', async () => {
+    await expect(ADAPTERS.factorial.fetch('kwiff.evil.com/x', async () => '')).rejects.toThrow('Bad Factorial key');
   });
 });

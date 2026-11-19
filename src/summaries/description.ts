@@ -239,6 +239,32 @@ export function descriptionRequest(job: JobRef): DescriptionRequest {
       };
     case 'successfactors':
       return { url: job.url, extract: (body) => htmlToText(sliceFrom(body, 'class="jobdescription"', ['applylink', 'id="similar-jobs'])) };
+    case 'recruitis':
+      return {
+        url: `https://${enc(key)}.jobs.recruitis.io/api/jobs?id=${enc(id)}`,
+        extract: (body) => {
+          const d = (JSON.parse(body) as { data?: any }).data;
+          return htmlToText(String((Array.isArray(d) ? d[0] : d)?.description ?? ''));
+        },
+      };
+    case 'rippling':
+      // Server-rendered Next.js: the ad is in __NEXT_DATA__, as "role" (and "company" boilerplate).
+      return {
+        url: job.url,
+        extract: (body) => {
+          const json = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(body)?.[1];
+          if (!json) return '';
+          try {
+            return htmlToText(String((JSON.parse(json) as any).props?.pageProps?.apiData?.jobPost?.description?.role ?? ''));
+          } catch { return ''; }
+        },
+      };
+    case 'talentadore':
+      // The board's JSON carries every description: pick this job's.
+      return {
+        url: `https://ats.talentadore.com/positions/${enc(key)}/json?v=2`,
+        extract: (body) => htmlToText(String(((JSON.parse(body) as { jobs?: any[] }).jobs ?? []).find((j) => String(j.id) === id)?.description_html ?? '')),
+      };
     case 'breezy':
       return { url: job.url, extract: (body) => htmlToText(sliceFrom(body, 'class="description"', ['class="apply', '<footer'])) };
     default:
