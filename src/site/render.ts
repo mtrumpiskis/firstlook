@@ -1,6 +1,8 @@
 // Server-rendered pages: plain template functions over escaped values. Every
 // value that came from a feed or the database goes through `e()` (or `jsonLd`
 // inside structured data). Styles live in /styles.css: the CSP forbids inline.
+import type { HiringActivity } from '../jobs/hiring.js';
+import { FAST_CLOSE_DAYS, HIRING_MIN_CLOSED, HIRING_MIN_WATCH_DAYS } from '../jobs/hiring.js';
 import type { JobCard, JobDetail } from '../jobs/jobs.service.js';
 import type { JobSummaryContent } from '../summaries/summary.js';
 import { companyPath, escapeHtml as e, jsonLd, SITE_URL } from './seo.js';
@@ -308,6 +310,43 @@ export interface ListPageInput {
   /** Path without ?page, for pager links. */
   basePath: string;
   linkGroups: { title: string; links: LinkItem[] }[];
+  /** Company pages: the employer's hiring activity, shown under the intro. */
+  hiring?: { company: string; activity: HiringActivity };
+}
+
+const roles = (k: number) => `${n(k)} ${k === 1 ? 'role' : 'roles'}`;
+
+/**
+ * Facts about an employer's hiring, never a verdict: what opened, closed and
+ * was reposted, and how long closed roles had been up. History figures stay
+ * hidden until we have watched long enough (see hiring.ts).
+ */
+export function hiringPanel(company: string, a: HiringActivity): string {
+  if (!a.watchedSince || (a.openNow === 0 && !a.opened && !a.closed)) return '';
+  const lines: string[] = [];
+  const old = [
+    a.openOverAYear ? `${n(a.openOverAYear)} first posted over a year ago` : '',
+    a.openOver90Days - a.openOverAYear ? `${n(a.openOver90Days - a.openOverAYear)} more than 90 days ago` : '',
+  ].filter(Boolean);
+  lines.push(`Open now: ${roles(a.openNow)}${old.length ? `, of which ${old.join(' and ')}` : ''}.`);
+  if (a.opened !== null && a.closed !== null && a.reposts !== null) {
+    lines.push(`In the last ${n(a.windowDays)} days: ${roles(a.opened)} opened, ${n(a.closed)} closed${a.reposts ? `, ${n(a.reposts)} closed and posted again` : ''}.`);
+  }
+  if (a.medianDaysToClose !== null) {
+    lines.push(`Roles that closed had been up for a median of ${n(a.medianDaysToClose)} days (${roles(a.closedSample)}).`);
+  } else if (a.opened !== null) {
+    lines.push(`Time to close appears once ${n(HIRING_MIN_CLOSED)} roles with a known start date have closed (${n(a.closedSample)} so far).`);
+  }
+  const since = dateText(new Date(a.watchedSince));
+  const pending = a.historyFrom
+    ? ` Opening, closing and time-to-close figures appear after ${n(HIRING_MIN_WATCH_DAYS)} days of watching, from ${dateText(new Date(a.historyFrom))}.`
+    : '';
+  const label = a.label === 'closes-fast' ? `<span class="hiring-label">Usually closes roles within ${n(FAST_CLOSE_DAYS / 7)} weeks</span>` : '';
+  return `<section class="hiring" aria-labelledby="hiring-title">
+  <div class="hiring-head"><h2 id="hiring-title">Hiring activity</h2>${label}</div>
+  <ul>${lines.map((l) => `<li>${e(l)}</li>`).join('')}</ul>
+  <p class="note">From ${e(company)}'s own careers page since we started watching on ${e(since)}, European roles only. A closed role may have been filled or withdrawn.${e(pending)}</p>
+</section>`;
 }
 
 export function listPage(input: ListPageInput, now = new Date()): string {
@@ -320,6 +359,7 @@ export function listPage(input: ListPageInput, now = new Date()): string {
     ? `<div class="grid">${input.jobs.map((j) => jobCard(j, now)).join('\n')}</div>`
     : '<div class="empty">No open jobs here right now. New ones appear within the hour of being published.</div>';
   const body = `<p class="page-intro">${e(input.intro)}</p>
+${input.hiring && input.page === 1 ? hiringPanel(input.hiring.company, input.hiring.activity) : ''}
 ${grid}
 ${pager}
 <div class="link-groups">${input.linkGroups.map((g) => linkList(g.title, g.links)).join('\n')}</div>`;

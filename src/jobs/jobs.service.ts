@@ -6,6 +6,7 @@ import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
 import { dateKind, displayStatus, historyEntry, httpUrl, jobAge, linkedinState, maltaMidnight, OLD_AFTER_DAYS, STATUS_WINDOW_DAYS, type HistoryEntry, type JobAge } from './jobs.logic.js';
 import { joinLocations, shownSql } from '../pipeline/location.js';
+import { hiringActivity, HIRING_WINDOW_DAYS, type HiringActivity } from './hiring.js';
 
 export interface JobQuery {
   q?: string;
@@ -190,6 +191,52 @@ export class JobsService {
       linkedinChecked: checked > 0,
       updatedAt: last?.at ? new Date(last.at).toISOString() : null,
     };
+  }
+
+  /**
+   * One employer's hiring activity on the site's (European) jobs: open roles
+   * and their age, and over the last HIRING_WINDOW_DAYS what opened, closed and
+   * was reposted. Folded duplicates count once (`shownSql`). See hiring.ts.
+   */
+  async hiringActivity(companyId: string, now = new Date()): Promise<HiringActivity> {
+    const day = 86_400_000;
+    const { since } = (await this.db.getRepository(Source).createQueryBuilder('s')
+      .select('MIN(s.createdAt)', 'since').where('s.companyId = :companyId AND s.enabled = true', { companyId })
+      .getRawOne<{ since: Date | null }>()) ?? { since: null };
+    const event = (type: string) => `EXISTS (SELECT 1 FROM job_events e WHERE e."jobId" = j.id AND e.type = '${type}')`;
+    // Closed roles whose start we know: seen appearing, or dated by the employer.
+    const knownStart = `j.removedAt > :win AND (NOT ${event('imported')} OR j.postedAt IS NOT NULL)`;
+    const row = await this.db.createQueryBuilder(Job, 'j')
+      .select('COUNT(*) FILTER (WHERE j.removedAt IS NULL)::int', 'openNow')
+      .addSelect('COUNT(*) FILTER (WHERE j.removedAt IS NULL AND j.openSince <= :d90)::int', 'openOver90Days')
+      .addSelect('COUNT(*) FILTER (WHERE j.removedAt IS NULL AND j.openSince <= :d365)::int', 'openOverAYear')
+      .addSelect(`COUNT(*) FILTER (WHERE j.firstSeenAt > :win AND ${event('created')})::int`, 'opened')
+      .addSelect('COUNT(*) FILTER (WHERE j.removedAt > :win)::int', 'closed')
+      .addSelect(`COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM job_events e WHERE e."jobId" = j.id AND e.type = 'reposted' AND e.at > :win))::int`, 'reposts')
+      .addSelect(`percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM j.removedAt - j.openSince) / 86400) FILTER (WHERE ${knownStart})`, 'medianDaysToClose')
+      .addSelect(`COUNT(*) FILTER (WHERE ${knownStart})::int`, 'closedWithKnownStart')
+      .where(`j.companyId = :companyId AND ${shownSql()}`, { companyId })
+      .setParameters({
+        win: new Date(now.getTime() - HIRING_WINDOW_DAYS * day),
+        d90: new Date(now.getTime() - 90 * day),
+        d365: new Date(now.getTime() - 365 * day),
+      })
+      .getRawOne<Record<string, number | string | null>>();
+    const num = (v: unknown) => Number(v ?? 0);
+    return hiringActivity({
+      watchedSince: since ? new Date(since) : null,
+      openNow: num(row?.openNow), openOver90Days: num(row?.openOver90Days), openOverAYear: num(row?.openOverAYear),
+      opened: num(row?.opened), closed: num(row?.closed), reposts: num(row?.reposts),
+      medianDaysToClose: row?.medianDaysToClose === null || row?.medianDaysToClose === undefined ? null : Number(row.medianDaysToClose),
+      closedWithKnownStart: num(row?.closedWithKnownStart),
+    }, now);
+  }
+
+  /** hiringActivity by company slug, for the agency MCP. Null when unknown. */
+  async hiringActivityBySlug(slug: string, now = new Date()): Promise<{ company: string; slug: string; activity: HiringActivity } | null> {
+    const company = await this.db.getRepository(Company).findOne({ where: { slug }, select: { id: true, name: true, slug: true } });
+    if (!company) return null;
+    return { company: company.name, slug: company.slug, activity: await this.hiringActivity(company.id, now) };
   }
 
   /** Events since a moment, for the agency MCP and the morning email. */
