@@ -1,7 +1,7 @@
 // Pure helpers for the server-rendered pages: URLs, the landing-page registry
 // and the JobPosting structured data Google's job listings read.
 import { FAMILIES } from '../pipeline/classify.js';
-import { EUROPEAN_REGIONS } from '../pipeline/location.js';
+import { EUROPEAN_REGIONS, firstPlace } from '../pipeline/location.js';
 
 export const SITE_URL = 'https://firstlookroles.com';
 
@@ -167,7 +167,8 @@ export function jobPosting(job: PostingInput): Record<string, unknown> | null {
       '@type': 'Place',
       address: {
         '@type': 'PostalAddress',
-        ...(job.location ? { addressLocality: job.location } : {}),
+        // A role posted in several places: the shown posting's own place.
+        ...(job.location ? { addressLocality: firstPlace(job.location) } : {}),
         ...(country ? { addressCountry: country } : {}),
       },
     };
