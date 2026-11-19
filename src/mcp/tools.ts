@@ -54,6 +54,21 @@ export class AgencyTools {
     requireCaller(ctx);
     return this.jobs.eventsSince(new Date(input.since), input.limit);
   }
+
+  @Tool({
+    name: 'company_hiring_stats',
+    description: 'One employer\'s hiring activity on its European roles, as facts: open roles and how many were first posted 90+ / 365+ days ago; over the last 90 days the roles opened, closed and reposted; the median days closed roles had been up. History figures are null until the employer has been watched for 60 days (median: 10 closed roles with a known start); historyFrom says when they appear. A closed role may have been filled or withdrawn.',
+    inputSchema: z.object({
+      company: z.string().min(1).max(80).describe('Company slug as in search_jobs results (companySlug), e.g. "betsson-group"'),
+    }),
+    annotations: { readOnlyHint: true },
+  })
+  async companyHiringStats(input: { company: string }, ctx: McpContext) {
+    requireCaller(ctx);
+    const found = await this.jobs.hiringActivityBySlug(input.company);
+    if (!found) throw new NotFoundException(`No company with slug "${input.company}"`);
+    return found;
+  }
 }
 
 /** Admin-only tools: the watchlist, collection runs, fixes and keys. */
