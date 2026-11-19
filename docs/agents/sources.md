@@ -68,7 +68,7 @@ US API; Lever EU boards need the "eu:" key prefix.
 ## Checked, no public feed found
 
 Careers page is the company's own CMS or behind bot protection (403/451):
-DraftKings, BetMGM, Caesars, bet365, Superbet, Betano/Kaizen (has Greenhouse
+DraftKings, BetMGM, Caesars, Superbet, Betano/Kaizen (has Greenhouse
 already), Flutter/Sky Betting (Phenom-style site), Entain brands, Super Group
 / Betway, evoke/888, William Hill, Betfred, Allwyn, IGT, Light & Wonder,
 Aristocrat, Novomatic/Greentube, Play'n GO, Yggdrasil, Nolimit City, ELK,
@@ -77,8 +77,40 @@ Spribe, Amusnet, BetConstruct, Digitain, Lottomatica, Sisal, Codere,
 Fortuna, Tipsport, Mozzart, Meridianbet, Parimatch, GGPoker, crypto casinos
 (Roobet, BC.Game, Cloudbet, Thunderpick, Yolo).
 
+Gaming1 and Prime Entertainment also have employer-hosted EU jobs pages, but
+their current custom pages do not expose a feed through a supported ATS adapter.
+
 `stake` on Breezy is not Stake.com; Stake's parent Easygo is on Greenhouse.
 tombola, Coolbet and Tom Horn have valid Teamtailor boards with 0 jobs today.
+
+## Follow-up checked 19 Nov 2026
+
+Added these supported feeds after confirming the employer's own careers page
+links to the ATS and checking the API and role locations:
+
+| Employer | ATS key | EU postings checked |
+| --- | --- | --- |
+| Platin Gaming | SmartRecruiters `PlatinGaming` | 1 in Malta |
+| bet365 | SmartRecruiters `Bet3651` | Malta, Bulgaria and UK roles |
+| JOI Gaming | BambooHR `joigaming` | 6 in Malta |
+| Rhino Entertainment | Workable `rhino-entertainment` | Malta roles |
+| WPT Global | Workable `wpt-global` | Malta, Spain, Poland, Portugal and UK roles |
+| Game Lounge | BambooHR `gamelounge` | 2 in Malta |
+| BetStarters | BambooHR `betstarters` | Malta open application (2 other roles are in Peru) |
+| Stakemate | Workable `stakemate` | 2 in Malta |
+| Bally’s Intralot | Recruitee `ballysintralotsa` | Greece, Malta and UK roles (43 postings total) |
+| Nordplay Group | Teamtailor `careers.nordplay.com` | 9 across Malta and Sweden |
+| Finnplay | Teamtailor `finnplay` | 4 across Finland and Estonia |
+| SkillOnNet | Teamtailor `skillonnet-1744715103` | 45 total; EU roles in Cyprus, Greece, Portugal and Spain |
+
+Retired Norsk Tipping: its Teamtailor `norsktippingas` board is an unused
+template ("Eksempel", "Generellt jobb", Swedish sample titles, all Aug 2020).
+Its real jobs are elsewhere; not found yet.
+
+Neo Group's Workable `neo-gg` board is live but mixes iGaming roles with
+general-design, construction and other non-gambling jobs; left out pending a
+reliable way to filter it. Rush Entertainment's Workable board did not return
+valid widget JSON when checked.
 
 Not added (gaming-adjacent but mostly other industries): Jumio, Veriff,
 IDnow, Trulioo, SumUp, MoonPay, Fanatics Inc. (commerce), Boyd Gaming
