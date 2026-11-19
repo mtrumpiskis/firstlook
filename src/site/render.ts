@@ -202,7 +202,7 @@ function list(title: string, items: string[]): string {
 function summaryBox(s: JobSummaryContent): string {
   const chips = [s.salary, s.workArrangement, ...s.languages.map((l) => `Speaks ${l}`)].filter((c): c is string => Boolean(c));
   return `<section class="summary" aria-labelledby="summary-title">
-  <div class="group-label" id="summary-title">AI summary</div>
+  <div class="group-label" id="summary-title">Summary</div>
   <p class="summary-overview">${e(s.overview)}</p>
   ${chips.length ? `<div class="summary-chips">${chips.map((c) => `<span>${e(c)}</span>`).join('')}</div>` : ''}
   ${list("What you'll do", s.responsibilities)}
