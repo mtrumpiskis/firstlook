@@ -137,7 +137,7 @@ export class DescriptionsService {
     let description: string | null = null;
     try {
       const req = descriptionRequest(job);
-      const body = await (req.proxied ? this.proxiedGet : this.get)(req.url);
+      const body = await (req.proxied ? this.proxiedGet : this.get)(req.url, req.headers ? { headers: req.headers } : undefined);
       description = usableDescription(req.extract(body));
     } catch (error) {
       this.logger.warn(`Description fetch failed for job ${job.id} (${job.kind}): ${(error as Error).message}`);

@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { ADAPTERS } from '../collect/adapters/index.js';
 import { Company, Source } from '../entities/index.js';
-import { RETIRED_SLUGS, WATCHLIST } from './watchlist.js';
+import { RETIRED_SLUGS, WATCHLIST, WRONG_SOURCES } from './watchlist.js';
 
 export interface AddSourceInput {
   company: string;
@@ -21,7 +21,7 @@ export class WatchlistService {
 
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  /** Upserts the code-defined watchlist and switches off retired employers. Never deletes anything. */
+  /** Upserts the code-defined watchlist and switches off retired employers and wrong boards. Never deletes anything. */
   async seed(): Promise<void> {
     let added = 0;
     for (const entry of WATCHLIST) {
@@ -36,6 +36,11 @@ export class WatchlistService {
     if (retired.length) {
       const res = await this.db.getRepository(Source).update({ companyId: In(retired.map((c) => c.id)), enabled: true }, { enabled: false });
       if (res.affected) this.logger.log(`Watchlist: ${res.affected} sources of retired employers switched off`);
+    }
+
+    for (const wrong of WRONG_SOURCES) {
+      const res = await this.db.getRepository(Source).update({ kind: wrong.kind, key: wrong.key, enabled: true }, { enabled: false });
+      if (res.affected) this.logger.log(`Watchlist: switched off ${wrong.kind}:${wrong.key} (${wrong.why})`);
     }
   }
 

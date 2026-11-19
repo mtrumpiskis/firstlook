@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { ADAPTER_KINDS } from '../collect/adapters/index.js';
 import { ApiKey, Company, ContactMessage, Job, Signup, Source } from '../entities/index.js';
 import { FAMILIES, LEVELS } from '../pipeline/classify.js';
+import { STALE_AFTER_DAYS } from '../pipeline/location.js';
 import { PipelineService } from '../pipeline/pipeline.service.js';
 import { JobsService, sha256 } from '../jobs/jobs.service.js';
 import { WatchlistService } from '../watchlist/watchlist.service.js';
@@ -65,7 +66,7 @@ export class AdminTools {
 
   @Tool({
     name: 'admin_source_health',
-    description: 'Every source with its company, last run, last success, job count, error and failure streak. Failing sources first.',
+    description: `Every source with its company, last run, last success, job count, error and failure streak. Failing sources first. stale = failing with no success for ${STALE_AFTER_DAYS} days: its jobs are hidden from the site (usually the employer moved hiring system).`,
     inputSchema: z.object({ onlyFailing: z.boolean().default(false) }),
     annotations: { readOnlyHint: true },
   })
@@ -77,8 +78,12 @@ export class AdminTools {
       .select(['s.id AS id', 'c.name AS company', 's.kind AS kind', 's.key AS key', 's.enabled AS enabled', 's.lastRunAt AS "lastRunAt"', 's.lastOkAt AS "lastOkAt"', 's.lastJobCount AS "lastJobCount"', 's.lastError AS "lastError"', 's.consecutiveFailures AS "consecutiveFailures"'])
       .orderBy('s.consecutiveFailures', 'DESC')
       .addOrderBy('c.name')
-      .getRawMany<{ consecutiveFailures: number }>();
-    return { running: this.pipeline.isRunning, sources: input.onlyFailing ? rows.filter((r) => r.consecutiveFailures > 0) : rows };
+      .getRawMany<{ consecutiveFailures: number; lastOkAt: Date | null }>();
+    // Stale: failing and no success for STALE_AFTER_DAYS. Its jobs are off
+    // the site; usually the employer moved to another hiring system.
+    const staleSince = Date.now() - STALE_AFTER_DAYS * 86_400_000;
+    const withStale = rows.map((r) => ({ ...r, stale: r.consecutiveFailures > 0 && (!r.lastOkAt || new Date(r.lastOkAt).getTime() < staleSince) }));
+    return { running: this.pipeline.isRunning, sources: input.onlyFailing ? withStale.filter((r) => r.consecutiveFailures > 0) : withStale };
   }
 
   @Tool({

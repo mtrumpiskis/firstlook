@@ -17,10 +17,18 @@ export interface FetchResult {
   jobs: RawJob[];
 }
 
-/** A JSON POST; everything else is a GET. */
+/** A JSON POST (with a body), or a GET with extra headers. */
 export interface FetchInit {
-  method: 'POST';
-  body: string;
+  method?: 'POST';
+  body?: string;
+  /** Extra request headers (HiBob wants the company in one). */
+  headers?: Record<string, string>;
+  /**
+   * Cookies for one board's session (Dayforce): sent with the request and
+   * updated from the response's Set-Cookie. Create one per fetch, never share.
+   * Only the direct fetcher keeps it; the proxied one ignores it.
+   */
+  jar?: Map<string, string>;
 }
 
 export type Fetcher = (url: string, init?: FetchInit) => Promise<string>;
