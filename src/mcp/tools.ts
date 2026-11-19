@@ -14,7 +14,7 @@ import { requireAdmin, requireCaller } from './mcp-auth.js';
 
 /**
  * Read-only tools for agencies (and admin): the same open jobs the website
- * shows, without the 10-job limit.
+ * shows.
  */
 @Injectable()
 export class AgencyTools {
