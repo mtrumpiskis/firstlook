@@ -42,15 +42,17 @@ export function makeFetcher(userAgent: string, timeoutMs = 20_000, fetchImpl?: t
 }
 
 /**
- * For hosts that block by source IP (Workable's Cloudflare rate limit) or by
- * TLS fingerprint. impit sends a real Chrome TLS/HTTP2 handshake and headers;
- * proxyUrl (in prod the WARP SOCKS5 sidecar, socks5h://warp:1080) gives it a
- * different egress IP. Tested 18 Nov 2026: Workable answered 429 to the
- * plain client and to impit alone, 200 through WARP. Only fixed Workable
- * hosts go this way, never a URL taken from a feed.
+ * A real Chrome TLS/HTTP2 handshake and headers (impit), optionally through a
+ * proxy. For hosts that block by source IP (Workable's Cloudflare rate limit:
+ * proxyUrl, in prod the WARP SOCKS5 sidecar socks5h://warp:1080) or by client
+ * fingerprint (Workday answers Node's fetch with 429 from the Pi while curl
+ * gets 200: no proxy needed). Tested 18 Nov 2026: Workable answered 429 to
+ * the plain client and to impit alone, 200 through WARP. Only fixed hosts go
+ * this way (Workable's API, `<tenant>.wdN.myworkdayjobs.com`), never a URL
+ * taken from a feed: it skips egress.ts's address checks.
  */
-export function makeProxiedFetcher(proxyUrl: string, timeoutMs = 30_000): Fetcher {
-  const client = new Impit({ browser: 'chrome', timeout: timeoutMs, proxyUrl });
+export function makeChromeFetcher(proxyUrl?: string, timeoutMs = 30_000): Fetcher {
+  const client = new Impit({ browser: 'chrome', timeout: timeoutMs, ...(proxyUrl ? { proxyUrl } : {}) });
   return async (url: string, init?: FetchInit) => {
     // impit wants header tuples and a byte body, not a Headers object or string.
     const res = await client.fetch(url, {

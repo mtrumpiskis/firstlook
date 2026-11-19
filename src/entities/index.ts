@@ -71,6 +71,8 @@ export class Job {
   @Column({ type: 'text', default: '' }) department: string;
   @Index() @Column({ type: 'text', default: 'Other' }) family: string;
   @Column({ type: 'text', default: 'Mid' }) level: string;
+  /** Spoken languages the job asks for (title + AI summary; see pipeline/languages.ts). */
+  @Column({ type: 'text', array: true, default: () => "'{}'" }) languages: string[];
   @Column({ type: 'text' }) url: string;
   @Column({ type: 'timestamptz', nullable: true }) postedAt: Date | null;
   @Index() @Column({ type: 'timestamptz' }) firstSeenAt: Date;

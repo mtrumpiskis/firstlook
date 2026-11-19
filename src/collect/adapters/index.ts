@@ -574,8 +574,10 @@ export const ADAPTERS: Record<string, Adapter> = {
   pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
   workable: { ...single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable), proxied: true },
+  // Workday answers Node's fetch with 429 from the Pi (curl gets 200): see http.ts.
   workday: {
     kind: 'workday',
+    chrome: true,
     async fetch(key, get) {
       // 20 per page is the API maximum. `total` is only filled on the first
       // page, so stop on a short page; 50 pages is a safety net.

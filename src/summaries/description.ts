@@ -14,6 +14,8 @@ export interface DescriptionRequest {
   url: string;
   /** Goes through the scraper proxy (same hosts as the collector's proxied adapters). */
   proxied?: boolean;
+  /** Sent with a Chrome fingerprint, directly (same hosts as the collector's `chrome` adapters). */
+  chrome?: boolean;
   /** Extra request headers (HiBob). */
   headers?: Record<string, string>;
   /** Response body to plain-text description ('' when the job is not in it). */
@@ -203,6 +205,7 @@ export function descriptionRequest(job: JobRef): DescriptionRequest {
       const { host, tenant, site } = workdayBoard(key);
       return {
         url: `https://${host}/wday/cxs/${tenant}/${site}${id}`,
+        chrome: true,
         extract: (body) => htmlToText(String((JSON.parse(body) as { jobPostingInfo?: { jobDescription?: string } }).jobPostingInfo?.jobDescription ?? '')),
       };
     }
