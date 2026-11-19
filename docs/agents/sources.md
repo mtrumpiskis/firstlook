@@ -29,19 +29,23 @@ Traps found on the way:
 
 | Employer | ATS | Board |
 | --- | --- | --- |
-| Pragmatic Play | Jobvite | jobs.jobvite.com/pragmaticplay |
-| 888 / evoke | Comeet | comeet.co/jobs/E2.001 (via jobs.888.com) |
 | Rank Group | Dayforce | jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL |
 | ELK Studios | Talentadore | ats.talentadore.com |
 | Betby | Sage HR | talent.sage.hr |
 | Allwyn (group) | Recruitis | allwyn.jobs.recruitis.io |
-| Paysafe | HiBob | paysafe.careers.hibob.com |
-| AstroPay | HiBob | astropay.careers.hibob.com |
-| PayRetailers | HiBob | payretailers.careers.hibob.com |
 | White Hat Gaming | Rippling | ats.rippling.com/whitehatgaming |
 | Zimpler | Jobylon | careers.zimpler.com |
 | Xtremepush | Personio (.com) | xtremepush.jobs.personio.com (feed empty on 18 Nov) |
 | Allwyn North America, betPawa | Workable | allwynnorthamerica (1 US job), betpawa (0 jobs on 19 Nov): not added, Europe-only site / empty |
+
+Now supported (19 Nov 2026): Pragmatic Play (Jobvite `pragmaticplay`, HTML list,
+no dates), evoke/888 (Comeet `E2.001/<token>`, token read off jobs.888.com),
+Paysafe (HiBob `paysafe`, needs a `companyidentifier` header). AstroPay (HiBob,
+only Argentina/Uruguay roles) and PayRetailers (HiBob, 0 jobs) were left out.
+**Dayforce (Rank) is not built:** its search API (`POST
+/api/geo/<ns>/jobposting/search`) answers 403 unless the call carries the
+cookie and `x-csrf-token` from `GET /api/auth/csrf`, and our fetcher has no
+cookie jar. Rank is ~190 jobs, mostly Mecca/Grosvenor venue staff.
 
 ## Blocks and what gets past them (tested 18 Nov 2026)
 
