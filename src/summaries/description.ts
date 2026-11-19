@@ -225,6 +225,18 @@ export function descriptionRequest(job: JobRef): DescriptionRequest {
         extract: (body) => join(...((JSON.parse(body) as { details?: { name?: string; value?: string }[] }).details ?? []).map((d) => titled(d.name, d.value))),
       };
     }
+    case 'dayforce':
+      // The page is server-rendered Next.js; the ad sits in its __NEXT_DATA__ JSON.
+      return {
+        url: job.url,
+        extract: (body) => {
+          const json = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(body)?.[1];
+          if (!json) return '';
+          try {
+            return htmlToText(String((JSON.parse(json) as any).props?.pageProps?.jobData?.jobPostingContent?.jobDescription ?? ''));
+          } catch { return ''; }
+        },
+      };
     case 'breezy':
       return { url: job.url, extract: (body) => htmlToText(sliceFrom(body, 'class="description"', ['class="apply', '<footer'])) };
     default:
