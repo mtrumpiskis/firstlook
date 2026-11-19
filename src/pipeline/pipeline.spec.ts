@@ -1,7 +1,7 @@
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import type { RawJob } from '../collect/types.js';
 import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
-import { fingerprint, groupDuplicates, isShownRegion, joinLocations, regionFor, regionForCountry, shownSql } from './location.js';
+import { fingerprint, firstPlace, groupDuplicates, isShownRegion, joinLocations, regionFor, regionForCountry, shownSql } from './location.js';
 
 describe('classifyFamily', () => {
   it.each([
@@ -262,5 +262,12 @@ describe('groupDuplicates', () => {
 describe('joinLocations', () => {
   it('names each place once, in order, splitting already-merged ones', () => {
     expect(joinLocations(['Odense, Denmark', 'Aarhus, Denmark / Odense, Denmark', 'aarhus, denmark', ''])).toBe('Odense, Denmark / Aarhus, Denmark');
+  });
+
+  it('counts the places past the third', () => {
+    expect(joinLocations(['A', 'B', 'C', 'D', 'E'])).toBe('A / B / C +2 more');
+    expect(firstPlace('A / B / C +2 more')).toBe('A');
+    expect(firstPlace('A +2 more')).toBe('A');
+    expect(firstPlace("St Julian's")).toBe("St Julian's");
   });
 });
