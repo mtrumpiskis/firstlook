@@ -74,6 +74,13 @@ export class Job {
   @Column({ type: 'text' }) url: string;
   @Column({ type: 'timestamptz', nullable: true }) postedAt: Date | null;
   @Index() @Column({ type: 'timestamptz' }) firstSeenAt: Date;
+  /**
+   * Earliest moment this role is known to have been listed: the employer's
+   * posting date when given and earlier, carried over from the closed job a
+   * repost replaces. A lower bound, never later than the truth; drives the
+   * "90+ days old" flags. Unlike firstSeenAt it does not restart on a repost.
+   */
+  @Index() @Column({ type: 'timestamptz' }) openSince: Date;
   @Column({ type: 'timestamptz' }) lastSeenAt: Date;
   @Index() @Column({ type: 'timestamptz', nullable: true }) removedAt: Date | null;
   /** imported (first collection of a source) | created | changed | reposted | removed */
