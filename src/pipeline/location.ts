@@ -49,7 +49,7 @@ const RULES: RegionRule[] = [
   eu('Belgium', 'BE', w(String.raw`belgium|brussels|bruxelles|antwerp|ghent`)),
   eu('Luxembourg', 'LU', w('luxembourg')),
   eu('France', 'FR', w(String.raw`france|paris|bordeaux|lyon|marseille|toulouse|lille|nantes`)),
-  eu('Italy', 'IT', w(String.raw`italy|italia|rome|roma|milan|milano|turin|torino|naples|bologna|florence`)),
+  eu('Italy', 'IT', w(String.raw`italy|italia|rome|roma|milan|milano|turin|torino|naples|napoli|bologna|florence|firenze|verona|venezia|venice|genova|genoa|pomezia|toscana|lombardia|lazio|veneto|piemonte|sicilia|sardegna|calabria|campania|puglia|umbria|marche|abruzzo|liguria|emilia romagna|reggio emilia|trentino|trento|brindisi|pesaro|pistoia|cologno monzese|cesano boscone|carmagnola|san lazzaro`)),
   eu('Portugal', 'PT', w(String.raw`portugal|lisbon|lisboa|porto`)),
   eu('Czechia', 'CZ', w(String.raw`czechia|czech republic|prague|praha|brno`)),
   eu('Slovakia', 'SK', w(String.raw`slovakia|bratislava|ko[sš]ice`)),

@@ -99,6 +99,13 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'CoinPoker', slug: 'coinpoker', domain: 'coinpoker.com', segment: 'operator', hubs: ['Remote'], sources: [{ kind: 'teamtailor', key: 'coinpoker' }] },
   { name: 'Flutter UK & Ireland (Sky Bet, Paddy Power)', slug: 'flutter-uki', domain: 'flutter.com', segment: 'operator', hubs: ['UK', 'Ireland', 'Gibraltar'], sources: [{ kind: 'workday', key: 'flutterbe.wd3/FlutterUKI_External' }] },
   { name: 'Betway (Super Group)', slug: 'betway', domain: 'betway.com', segment: 'operator', hubs: ['Malta', 'South Africa', 'Guernsey'], sources: [{ kind: 'workday', key: 'myhcm.wd3/Betway' }, { kind: 'workday', key: 'myhcm.wd3/Betway_Africa' }] },
+  // Added 19 Nov 2026 from the enterprise careers-site sweep (docs/agents/sources.md).
+  { name: 'Flutter International (PokerStars, Betfair, Sisal, Snai)', slug: 'flutter-international', domain: 'flutter.com', segment: 'operator', hubs: ['Italy', 'Malta', 'Bulgaria'], sources: [{ kind: 'workday', key: 'flutterbe.wd3/FlutterInt_External' }] },
+  { name: 'Lottomatica', slug: 'lottomatica', domain: 'lottomaticagroup.com', segment: 'operator', hubs: ['Italy'], sources: [{ kind: 'workday', key: 'lottomaticagroup.wd103/LottomaticaCareers' }] },
+  { name: 'Fortuna Entertainment Group', slug: 'fortuna', domain: 'feg.eu', segment: 'operator', hubs: ['Czechia', 'Poland', 'Slovakia'], sources: [{ kind: 'successfactors', key: 'jobs.feg.eu' }] },
+  { name: 'Light & Wonder', slug: 'light-and-wonder', domain: 'lnw.com', segment: 'supplier', hubs: ['UK', 'Bulgaria', 'Greece', 'Sweden'], sources: [{ kind: 'workday', key: 'lnw.wd5/LightWonderExternalCareers' }] },
+  { name: 'IGT', slug: 'igt', domain: 'igt.com', segment: 'supplier', hubs: ['Poland', 'Serbia', 'Romania'], sources: [{ kind: 'successfactors', key: 'jobs.igt.com' }] },
+  { name: 'Amusnet', slug: 'amusnet', domain: 'amusnet.com', segment: 'supplier', hubs: ['Bulgaria'], sources: [{ kind: 'successfactors', key: 'jobs.amusnet.com' }] },
   // Operators: Americas and Australia
   { name: 'DraftKings', slug: 'draftkings', domain: 'draftkings.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'workday', key: 'draftkings.wd1/DraftKings' }] },
   { name: 'Fanatics Betting & Gaming', slug: 'fanatics-betting-gaming', domain: 'fanatics.com', segment: 'operator', hubs: ['North America', 'UK'], sources: [{ kind: 'greenhouse', key: 'fanaticsfbg' }] },

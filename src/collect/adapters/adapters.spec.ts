@@ -1,5 +1,7 @@
 import {
   ADAPTERS,
+  parseSuccessFactors,
+  successFactorsTotal,
   parseAshby,
   parseBambooHr,
   parseBreezy,
@@ -263,5 +265,77 @@ describe('dayforce', () => {
   });
   it('needs a "namespace/site" key', () => {
     expect(() => dayforceBoard('rankgroup')).toThrow();
+  });
+});
+
+describe('parseSuccessFactors', () => {
+  // Trimmed from jobs.igt.com (table layout: rows, each title link twice, a date).
+  const table = `<span class="paginationLabel">Results <b>1 – 2</b> of <b>119</b></span>
+    <tbody>
+      <tr class="data-row">
+        <td class="colTitle"><span class="jobTitle hidden-phone">
+          <a href="/IGT/job/Warsaw-Senior-QA-Engineer/1370011257/" class="jobTitle-link">Senior QA Engineer</a></span>
+          <div class="jobdetail-phone visible-phone"><span class="jobTitle visible-phone">
+            <a class="jobTitle-link" href="/IGT/job/Warsaw-Senior-QA-Engineer/1370011257/">Senior QA Engineer</a></span>
+            <span class="jobLocation visible-phone">
+              <span class="jobLocation">
+                Warsaw, PL, 00-807
+              </span></span>
+            <span class="jobDate visible-phone">Nov 19, 2026
+            </span></div></td>
+        <td class="colLocation hidden-phone"><span class="jobLocation">Warsaw, PL, 00-807</span></td>
+        <td class="colDate hidden-phone"><span class="jobDate">Nov 19, 2026
+          </span></td>
+      </tr>
+      <tr class="data-row">
+        <td class="colTitle"><span class="jobTitle hidden-phone">
+          <a href="/IGT/job/IA-Statewide-Field-Technician/1362312657/" class="jobTitle-link">Field Technician &amp; Installer</a></span></td>
+        <td class="colLocation hidden-phone"><span class="jobLocation">IA Statewide, IA, US +1 more&hellip;</span></td>
+      </tr>
+    </tbody>`;
+  // Trimmed from jobs.feg.eu (tile layout: no date, location in its own field).
+  const tiles = `<span id="tile-search-results-label">Showing 1 to 25 of 36 Jobs</span>
+    <ul id="job-tile-list">
+    <li class="job-tile job-id-1369200001" data-url="/job/London-Trading-Analyst-EC2A-3B/1369200001/">
+      <a class="jobTitle-link fontcolor8f19" data-focus-tile=".job-id-1369200001" href="/job/London-Trading-Analyst-EC2A-3B/1369200001/">
+        Trading Analyst
+      </a>
+      <div id="job-1369200001-desktop-section-location-value">London, GB, EC2A 3B
+      </div>
+    </li>
+    <li class="job-tile job-id-968583255" data-url="/job/Praha-2-Data-Engineer-120-00/968583255/">
+      <a class="jobTitle-link" href="/job/Praha-2-Data-Engineer-120-00/968583255/">Data Engineer</a>
+      <div id="job-968583255-desktop-section-location-value">Praha 2, CZ, 120 00</div>
+    </li></ul>`;
+
+  it('reads the table layout once per row, with dates and named countries', () => {
+    const jobs = parseSuccessFactors(table, 'jobs.igt.com');
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]).toMatchObject({ externalId: '1370011257', title: 'Senior QA Engineer', location: 'Warsaw, Poland', url: 'https://jobs.igt.com/IGT/job/Warsaw-Senior-QA-Engineer/1370011257/' });
+    expect(jobs[0].postedAt?.toISOString()).toBe('2026-11-19T12:00:00.000Z');
+    expect(jobs[1]).toMatchObject({ title: 'Field Technician & Installer', location: 'IA Statewide, IA, United States', postedAt: null });
+  });
+
+  it('reads the tile layout, dropping postcodes', () => {
+    const jobs = parseSuccessFactors(tiles, 'jobs.feg.eu');
+    expect(jobs.map((j) => [j.externalId, j.title, j.location])).toEqual([
+      ['1369200001', 'Trading Analyst', 'London, United Kingdom'],
+      ['968583255', 'Data Engineer', 'Praha 2, Czechia'],
+    ]);
+  });
+
+  it('finds the total in either layout', () => {
+    expect(successFactorsTotal(table)).toBe(119);
+    expect(successFactorsTotal(tiles)).toBe(36);
+    expect(successFactorsTotal('<html></html>')).toBe(0);
+  });
+
+  it('pages by what each page returned, and refuses a key that is not a host', async () => {
+    const pages = [tiles, '<ul></ul>'];
+    const urls: string[] = [];
+    const result = await ADAPTERS.successfactors.fetch('jobs.feg.eu', async (url) => { urls.push(url); return pages.shift() ?? ''; });
+    expect(urls).toEqual(['https://jobs.feg.eu/search/?q=&startrow=0', 'https://jobs.feg.eu/search/?q=&startrow=2']);
+    expect(result.jobs).toHaveLength(2);
+    await expect(ADAPTERS.successfactors.fetch('jobs.feg.eu/../x', async () => '')).rejects.toThrow('Bad SuccessFactors key');
   });
 });
