@@ -63,6 +63,12 @@ describe('descriptionRequest', () => {
     expect(descriptionRequest(ref('workable', 'nuvei', 'DF05')).proxied).toBe(true);
   });
 
+  it('cuts the SuccessFactors job page to the description', () => {
+    const req = descriptionRequest(ref('successfactors', 'jobs.amusnet.com', '1163454655', 'https://jobs.amusnet.com/Interactive/job/Sofia-Senior-Game-Artist-1766/1163454655/'));
+    expect(req.url).toBe('https://jobs.amusnet.com/Interactive/job/Sofia-Senior-Game-Artist-1766/1163454655/');
+    expect(req.extract('<nav>Menu</nav><span class="jobdescription"><p>Create slot art.</p></span><div class="applylink">Apply</div><div id="similar-jobs">More</div>')).toBe('Create slot art.');
+  });
+
   it('cuts the Breezy page to the description block', () => {
     const req = descriptionRequest(ref('breezy', 'betclic-group', '1', 'https://betclic-group.breezy.hr/p/1'));
     expect(req.url).toBe('https://betclic-group.breezy.hr/p/1');

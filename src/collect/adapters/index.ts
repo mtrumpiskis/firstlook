@@ -349,6 +349,61 @@ export function teamtailorHost(key: string): string {
   return /^[a-z0-9-]+(\.na)?$/i.test(key) ? `${key}.teamtailor.com` : key;
 }
 
+/**
+ * SAP SuccessFactors career sites: the key is the site's host
+ * ("jobs.igt.com"). Their JSON API wants the page's token, so this reads the
+ * server-rendered search page (`/search/?q=&startrow=N`), which comes in two
+ * layouts: table rows (`tr.data-row`, with a date) and tiles (`li.job-tile`,
+ * no date). The id is the last number in the job's URL.
+ */
+export function successFactorsHost(key: string): string {
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(key)) throw new Error(`Bad SuccessFactors key "${key}": expected the career site host`);
+  return key.toLowerCase();
+}
+
+/** "Praha 2, CZ, 120 00" → "Praha 2, Czechia": postcodes out, the country code named. */
+function successFactorsPlace(text: string): string {
+  const parts = decodeHtml(clean(text)).replace(/\s*\+\d+ more.*$/i, '').split(',').map((p) => p.trim()).filter(Boolean);
+  while (parts.length > 1 && /\d/.test(parts[parts.length - 1])) parts.pop(); // postcodes ("120 00", "EC2A 3B")
+  const last = parts.length - 1;
+  if (last >= 0 && /^[A-Z]{2}$/.test(parts[last])) parts[last] = countryName(parts[last]);
+  return place(parts.join(', '));
+}
+
+export function parseSuccessFactors(body: string, key: string): RawJob[] {
+  const host = successFactorsHost(key);
+  const blocks = body.split(/<(?=tr class="data-row|li class="job-tile)/).slice(1);
+  const jobs: RawJob[] = [];
+  for (const b of blocks) {
+    const link = /<a[^>]*class="jobTitle-link[^"]*"[^>]*>([\s\S]*?)<\/a>/.exec(b);
+    const href = /<a[^>]*class="jobTitle-link[^"]*"[^>]*href="([^"]+)"|<a[^>]*href="([^"]+)"[^>]*class="jobTitle-link/.exec(b);
+    const path = href?.[1] ?? href?.[2] ?? /data-url="([^"]+)"/.exec(b)?.[1] ?? '';
+    const id = /\/(\d+)\/?$/.exec(path)?.[1];
+    if (!link || !id) continue;
+    const location = /<span class="jobLocation">([\s\S]*?)<\/span>/.exec(b)?.[1] ?? /-desktop-section-location-value">([\s\S]*?)<\/div>/.exec(b)?.[1] ?? '';
+    const date = /<span class="jobDate[^"]*">([\s\S]*?)<\/span>/.exec(b)?.[1];
+    const title = decodeHtml(clean(link[1].replace(/<[^>]+>/g, ' ')));
+    const loc = successFactorsPlace(location);
+    jobs.push({
+      externalId: id,
+      title,
+      location: loc,
+      remote: isRemote(loc),
+      department: '',
+      url: `https://${host}${path.startsWith('/') ? '' : '/'}${path}`,
+      // "Nov 19, 2026" is a calendar day: noon UTC keeps it on that day in Europe.
+      postedAt: date ? toDate(`${clean(date)} 12:00 UTC`) : null,
+    });
+  }
+  return jobs;
+}
+
+/** "Results 1 – 25 of 119" or "Showing 1 to 25 of 36 Jobs": the total, or 0. */
+export function successFactorsTotal(body: string): number {
+  const m = /of <b>(\d+)<\/b>|Showing \d+ to \d+ of (\d+)/.exec(body);
+  return m ? Number(m[1] ?? m[2]) : 0;
+}
+
 const single = (kind: string, url: (key: string) => string, parse: (body: string, key: string) => RawJob[], init?: (key: string) => FetchInit): Adapter => ({
   kind,
   async fetch(key, get) {
@@ -395,6 +450,23 @@ export const ADAPTERS: Record<string, Adapter> = {
         jobs.push(...batch);
         const total = (JSON.parse(body) as { maxCount?: number }).maxCount ?? 0;
         if (!batch.length || jobs.length >= total) break;
+      }
+      return { body: bodies.join('\n'), jobs };
+    },
+  },
+  successfactors: {
+    kind: 'successfactors',
+    async fetch(key, get) {
+      // Pages of 10 or 25 depending on the site: step by what came back.
+      const host = successFactorsHost(key);
+      const bodies: string[] = [];
+      const jobs: RawJob[] = [];
+      for (let page = 0; page < 40; page++) {
+        const body = await get(`https://${host}/search/?q=&startrow=${jobs.length}`);
+        bodies.push(body);
+        const batch = parseSuccessFactors(body, key);
+        jobs.push(...batch);
+        if (!batch.length || jobs.length >= successFactorsTotal(body)) break;
       }
       return { body: bodies.join('\n'), jobs };
     },
