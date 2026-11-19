@@ -84,6 +84,35 @@ Not added (gaming-adjacent but mostly other industries): Jumio, Veriff,
 IDnow, Trulioo, SumUp, MoonPay, Fanatics Inc. (commerce), Boyd Gaming
 (land-based casinos, ~770 jobs on SmartRecruiters `boydgaming`).
 
+## Third pass, 19 Nov 2026
+
+Three research agents (operators/affiliates, B2B suppliers, payments/adjacent)
+probed ~1,200 more names and ~650 employer domains. Added: GRID Esports
+(Recruitee `grid`, 4 jobs, Poland), NetRefer (BambooHR `hrnetrefer`, only a
+speculative application), Next Lotto (Teamtailor `nextlottogmbh`, 6 jobs,
+Germany), iGaming.com / Nexern (Personio `igaming`, 2 jobs, Berlin), Ecommpay
+(Teamtailor `ecommpay`, Riga/Cyprus/UK).
+
+Left out on purpose:
+- Oddin.gg (Lever `oddin`, 35 jobs): about half are esports *players* in
+  Prague, Ostrava, São Paulo and Lima, not iGaming work. Add if the pipeline
+  can filter by team ("Players").
+- Groupe Barrière (SmartRecruiters `barriere`, 286 jobs): French hotel and
+  land-casino floor staff. Jumbo Interactive (Teamtailor
+  `careers.jumbointeractive.com`): UK door-to-door lottery canvassers.
+  Payabl (Workable `payabl`, 67 jobs) and Unlimint (Lever `unlimit`): generic
+  payments.
+- Not usable: Spin City and Pro Gaming (Recruitee API 404), Yggdrasil BambooHR
+  (one "Test Role"), Games Global Recruitee (404), Bede Gaming Pinpoint (0 jobs),
+  Camelot Lottery Solutions Workable (0 jobs).
+- Unsupported ATS: Kwiff (Factorial HR), BetMakers (Rippling), RAW Group
+  (Personio `.com`, `/xml` answers 429 to scripts), LSports (Comeet, but the
+  page ships a placeholder token). Premier Lotteries Ireland is on Personio,
+  unconfirmed.
+- Personio and Recruitee answered 429 during the sweeps, so some misses on those
+  two may be false negatives. Operators and affiliates look saturated: one new
+  board from ~3,900 probes.
+
 ## Added 19 Nov 2026 (second pass)
 
 | Employer | ATS key | Checked |
