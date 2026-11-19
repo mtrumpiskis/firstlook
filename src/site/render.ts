@@ -103,8 +103,11 @@ function linkList(title: string, links: LinkItem[]): string {
   return `<section class="link-group"><h2>${e(title)}</h2><ul>${items}</ul></section>`;
 }
 
+const SOCIAL_IMAGE_ALT = 'firstlook: every new iGaming job, the moment it appears.';
+
 function layout(meta: PageMeta, crumbs: Crumb[], heading: string, sub: string, body: string): string {
   const url = SITE_URL + meta.path;
+  const image = meta.ogImage ?? `${SITE_URL}/og.png?v=2`;
   const structured = [...(meta.structured ?? []), breadcrumbData(crumbs)].map((d) => `<script type="application/ld+json">${jsonLd(d)}</script>`).join('\n  ');
   return `<!doctype html>
 <html lang="en">
@@ -122,11 +125,16 @@ function layout(meta: PageMeta, crumbs: Crumb[], heading: string, sub: string, b
   <meta property="og:url" content="${e(url)}">
   <meta property="og:title" content="${e(meta.title)}">
   <meta property="og:description" content="${e(meta.description)}">
-  <meta property="og:image" content="${e(meta.ogImage ?? `${SITE_URL}/og.png?v=2`)}">
+  <meta property="og:image" content="${e(image)}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${SOCIAL_IMAGE_ALT}">
   <meta property="og:locale" content="en_GB">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${e(meta.title)}">
+  <meta name="twitter:description" content="${e(meta.description)}">
+  <meta name="twitter:image" content="${e(image)}">
+  <meta name="twitter:image:alt" content="${SOCIAL_IMAGE_ALT}">
   ${structured}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
