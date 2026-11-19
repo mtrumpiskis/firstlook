@@ -237,6 +237,8 @@ export function descriptionRequest(job: JobRef): DescriptionRequest {
           } catch { return ''; }
         },
       };
+    case 'successfactors':
+      return { url: job.url, extract: (body) => htmlToText(sliceFrom(body, 'class="jobdescription"', ['applylink', 'id="similar-jobs'])) };
     case 'breezy':
       return { url: job.url, extract: (body) => htmlToText(sliceFrom(body, 'class="description"', ['class="apply', '<footer'])) };
     default:

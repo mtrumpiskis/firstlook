@@ -67,7 +67,9 @@ US API; Lever EU boards need the "eu:" key prefix.
 
 ## Checked, no public feed found
 
-Careers page is the company's own CMS or behind bot protection (403/451):
+Careers page is the company's own CMS or behind bot protection (403/451).
+(Several of these turned out to have a feed behind the page: see "Enterprise
+careers sites" below, which supersedes this list.)
 DraftKings, BetMGM, Caesars, Superbet, Betano/Kaizen (has Greenhouse
 already), Flutter/Sky Betting (Phenom-style site), Entain brands, Super Group
 / Betway, evoke/888, William Hill, Betfred, Allwyn, IGT, Light & Wonder,
@@ -161,3 +163,52 @@ Teamtailor, Personio and BambooHR found nothing else. Slug guessing is now
 exhausted for well-known names; the remaining big gaps are the unsupported
 ATS in the table above (a Jobvite, Comeet, HiBob or Dayforce adapter would add
 Pragmatic Play, 888/evoke, Rank, Paysafe, AstroPay, PayRetailers).
+
+## Enterprise careers sites (19 Nov 2026)
+
+The big employers' own careers pages front enterprise systems; most answer
+plain requests.
+
+Added:
+- **Workday:** Flutter International `flutterbe.wd3/FlutterInt_External`
+  (PokerStars, Betfair Intl, Sisal/Snai Italy, Adjarabet), Light & Wonder
+  `lnw.wd5/LightWonderExternalCareers`, Lottomatica
+  `lottomaticagroup.wd103/LottomaticaCareers`.
+- **SuccessFactors** (`successfactors` adapter, key = career-site host):
+  IGT `jobs.igt.com`, Fortuna Entertainment Group `jobs.feg.eu`, Amusnet
+  `jobs.amusnet.com`. The adapter reads the server-rendered
+  `/search/?q=&startrow=N` page, because the JSON API needs the page's token.
+  The page comes in two layouts, table rows (with a date) and tiles (no date).
+  Which one you get depends on the site and the user agent: check with ours.
+
+Left out, with notes for the next agent:
+- Brightstar Lottery (ex-IGT lottery), SuccessFactors
+  `careers.brightstarlottery.com`: its tiles carry no location, only the job
+  URL (`/job/<city>-<title>-<postcode>/`), with US cities and no country.
+  About 25 EU roles (Warsaw, Rome, Prague). It needs the location from each
+  job page.
+- William Hill (evoke), Avature `amswh.avature.net`: about 50 UK roles, many
+  of them betting shops. List at `/careers/SearchJobs/?jobRecordsPerPage=50&jobOffset=N`
+  (HTML), RSS at `/careers/SearchJobs/feed/` (no location). macOS curl
+  fails the TLS handshake but Node fetch works.
+- Betfred, Talos360: one POST to
+  `api-careers-sites.talos360.com/api/careerssite/vacancies/search` with
+  `careersSiteObfuscatedId` `38ed147c-1c26-44e9-a4f9-b3fca4d8f7f2` returns
+  all 57 jobs with descriptions. Nearly all are shop staff.
+- Merkur Group (DE), its own page: 147 jobs as `data-` attributes, one GET.
+  Mostly arcades and apprenticeships.
+- Admiral Austria and Novomatic AG, onlyfy (`admiral.onlyfy.jobs`,
+  `novomatic.onlyfy.jobs`, 10 per page), 47 jobs. Greentube, rexx (~14).
+  Allwyn group, Recruitis (12, Prague).
+- Super Group's DigiOutsource Workday `myhcm.wd3/digioutsource`: 78 jobs,
+  76 of them in Cape Town.
+- Games Global, iCIMS/Jibe `careers.gamesglobal.com/api/jobs`: 0 jobs on
+  19 Nov. Play'n GO's Teamtailor domain `talenthub.playngo.com` returns 404.
+  Parimatch's Greenhouse board is gone.
+- OPAP, Sisal and Snaitech sit behind Akamai (403 for curl and headless
+  Chrome). Sisal/Snai Italy roles appear on the Flutter International site.
+
+Gotchas: Workday answers 422 for an unknown tenant and 404 for a wrong site
+name. careers.flutteruki.com and careers.gamesglobal.com block headless
+Chrome (Cloudflare) but answer curl. Flutter UK&I really has only about 4
+jobs; it isn't broken.
