@@ -14,6 +14,8 @@ export interface DescriptionRequest {
   url: string;
   /** Goes through the scraper proxy (same hosts as the collector's proxied adapters). */
   proxied?: boolean;
+  /** Extra request headers (HiBob). */
+  headers?: Record<string, string>;
   /** Response body to plain-text description ('' when the job is not in it). */
   extract: (body: string) => string;
 }
@@ -202,6 +204,25 @@ export function descriptionRequest(job: JobRef): DescriptionRequest {
       return {
         url: `https://${host}/wday/cxs/${tenant}/${site}${id}`,
         extract: (body) => htmlToText(String((JSON.parse(body) as { jobPostingInfo?: { jobDescription?: string } }).jobPostingInfo?.jobDescription ?? '')),
+      };
+    }
+    case 'hibob':
+      return {
+        url: `https://${enc(key)}.careers.hibob.com/api/job-ad`,
+        headers: { companyidentifier: key },
+        extract: (body) => {
+          const j = ((JSON.parse(body) as { jobAdDetails?: any[] }).jobAdDetails ?? []).find((x) => String(x.id) === id);
+          if (!j) return '';
+          return join(htmlToText(String(j.description ?? '')), titled('Requirements', j.requirements), titled('Responsibilities', j.responsibilities), titled('Benefits', j.benefits));
+        },
+      };
+    case 'jobvite':
+      return { url: job.url, extract: (body) => htmlToText(sliceFrom(body, 'class="jv-job-detail-description"', ['class="jv-job-detail-footer', '<footer'])) };
+    case 'comeet': {
+      const m = /^([A-Za-z0-9.]+)\/([A-Za-z0-9]+)$/.exec(key);
+      return {
+        url: `https://www.comeet.co/careers-api/2.0/company/${enc(m?.[1] ?? '')}/positions/${enc(id)}?token=${enc(m?.[2] ?? '')}&details=true`,
+        extract: (body) => join(...((JSON.parse(body) as { details?: { name?: string; value?: string }[] }).details ?? []).map((d) => titled(d.name, d.value))),
       };
     }
     case 'breezy':

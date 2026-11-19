@@ -91,3 +91,27 @@ describe('htmlToText on hostile input', () => {
     }
   });
 });
+
+describe('descriptionRequest: HiBob, Jobvite, Comeet', () => {
+  it('finds a HiBob job in the board, with the company header', () => {
+    const req = descriptionRequest({ kind: 'hibob', key: 'paysafe', externalId: 'a1', url: '' });
+    expect(req.headers).toEqual({ companyidentifier: 'paysafe' });
+    const body = JSON.stringify({ jobAdDetails: [{ id: 'x', description: '<p>Other</p>' }, { id: 'a1', description: '<p>Run payments.</p>', requirements: '<ul><li>SQL</li></ul>' }] });
+    expect(req.extract(body)).toContain('Run payments.');
+    expect(req.extract(body)).toContain('SQL');
+    expect(req.extract(JSON.stringify({ jobAdDetails: [] }))).toBe('');
+  });
+  it('cuts a Jobvite page to the description block', () => {
+    const req = descriptionRequest({ kind: 'jobvite', key: 'pragmaticplay', externalId: 'o1', url: 'https://jobs.jobvite.com/pragmaticplay/job/o1' });
+    const html = '<nav>Menu</nav><div class="jv-job-detail-description"><h3>Description</h3><p>Lead the lobby team.</p></div><footer>Legal</footer>';
+    const text = req.extract(html);
+    expect(text).toContain('Lead the lobby team.');
+    expect(text).not.toContain('Legal');
+    expect(text).not.toContain('Menu');
+  });
+  it('reads Comeet details from the position endpoint', () => {
+    const req = descriptionRequest({ kind: 'comeet', key: 'E2.001/ABC', externalId: 'E7.47E', url: '' });
+    expect(req.url).toBe('https://www.comeet.co/careers-api/2.0/company/E2.001/positions/E7.47E?token=ABC&details=true');
+    expect(req.extract(JSON.stringify({ details: [{ name: 'Description', value: '<p>Deliver agile.</p>' }] }))).toContain('Deliver agile.');
+  });
+});
