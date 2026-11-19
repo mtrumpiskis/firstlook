@@ -162,6 +162,15 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Sumsub', slug: 'sumsub', domain: 'sumsub.com', segment: 'other', hubs: ['Europe'], sources: [{ kind: 'teamtailor', key: 'sumsub' }] },
   { name: 'SEON', slug: 'seon', domain: 'seon.io', segment: 'other', hubs: ['Hungary'], sources: [{ kind: 'ashby', key: 'seon' }] },
   { name: 'Kindbridge', slug: 'kindbridge', domain: 'kindbridge.com', segment: 'other', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'kindbridgecorporation' }] },
+  // Found 19 Nov 2026 through the apply links on bigbetjobs.com (see docs/agents/sources.md).
+  { name: 'Digitain', slug: 'digitain', domain: 'digitain.com', segment: 'platform', hubs: ['Armenia', 'Spain', 'Romania'], sources: [{ kind: 'bamboohr', key: 'digitainsoftware' }] },
+  { name: 'Sporty Group', slug: 'sporty-group', domain: 'sportygroup.com', segment: 'operator', hubs: ['Europe', 'Spain'], sources: [{ kind: 'greenhouse', key: 'sportygroup' }] },
+  { name: 'Midnite', slug: 'midnite', domain: 'midnite.com', segment: 'operator', hubs: ['UK', 'Gibraltar'], sources: [{ kind: 'ashby', key: 'midnite' }] },
+  { name: 'Green Tomato Media', slug: 'green-tomato-media', domain: 'greentomatomedia.com', segment: 'affiliate', hubs: ['France', 'Serbia'], sources: [{ kind: 'bamboohr', key: 'greentomatomedialimited' }] },
+  { name: 'Growth Leads', slug: 'growth-leads', domain: 'growthleads.com', segment: 'affiliate', hubs: ['Malta'], sources: [{ kind: 'bamboohr', key: 'growthleads' }] },
+  { name: 'BV Group', slug: 'bv-group', segment: 'operator', hubs: ['Gibraltar', 'UK'], sources: [{ kind: 'hibob', key: 'bvgroup' }] },
+  { name: 'Spotlight Sports Group', slug: 'spotlight-sports-group', domain: 'spotlightsportsgroup.com', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'workable', key: 'spotlightsportsgroup' }] },
+  { name: 'Campeón Gaming', slug: 'campeon-gaming', domain: 'campeongaming.com', segment: 'platform', hubs: ['Greece', 'Cyprus'], sources: [{ kind: 'workable', key: 'campeon-gaming' }] },
 ];
 
 /**

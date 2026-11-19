@@ -5,9 +5,10 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, MoreThan, Not, type EntityManager } from 'typeorm';
 import { ADAPTERS } from '../collect/adapters/index.js';
-import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
+import { makeChromeFetcher, makeFetcher } from '../collect/http.js';
+import { jobLanguages, languagesInTitle } from './languages.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
-import { Company, Job, JobEvent, JobVersion, Snapshot, Source } from '../entities/index.js';
+import { Company, Job, JobEvent, JobSummary, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import { diffJobs, isCollectable, mergeDuplicates, openSinceFor, removalsLookSafe, TRACKED_FIELDS, type FetchedJob, type JobFields } from './diff.js';
 import { fingerprint, groupDuplicates, regionFor, shownSql, STALE_AFTER_DAYS } from './location.js';
@@ -39,6 +40,7 @@ export class PipelineService {
   private running: Promise<SourceRunResult[]> | null = null;
   private readonly fetcher: Fetcher;
   private readonly proxiedFetcher: Fetcher | null;
+  private readonly chromeFetcher: Fetcher;
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
@@ -46,7 +48,8 @@ export class PipelineService {
   ) {
     this.fetcher = makeFetcher(config.getOrThrow<string>('USER_AGENT'));
     const proxy = config.get<string>('SCRAPER_PROXY_URL');
-    this.proxiedFetcher = proxy ? makeProxiedFetcher(proxy) : null;
+    this.proxiedFetcher = proxy ? makeChromeFetcher(proxy) : null;
+    this.chromeFetcher = makeChromeFetcher();
   }
 
   get isRunning(): boolean {
@@ -92,6 +95,28 @@ export class PipelineService {
   }
 
   /**
+   * Recomputes `jobs.languages` from each title and its stored AI summary, so
+   * a better rule (or the column's first deploy) fixes jobs already stored.
+   */
+  async refreshLanguages(): Promise<number> {
+    const rows = await this.db
+      .createQueryBuilder(Job, 'j')
+      .leftJoin(JobSummary, 'm', 'm.jobId = j.id')
+      .select(['j.id AS id', 'j.title AS title', 'j.languages AS languages', `m.summary -> 'languages' AS "summaryLanguages"`])
+      .getRawMany<{ id: string; title: string; languages: string[]; summaryLanguages: unknown }>();
+    let updated = 0;
+    for (const r of rows) {
+      const next = jobLanguages(r.title, r.summaryLanguages);
+      if (next.join() !== [...(r.languages ?? [])].sort().join()) {
+        await this.db.getRepository(Job).update(r.id, { languages: next });
+        updated++;
+      }
+    }
+    if (updated) this.logger.log(`Updated the languages of ${updated} jobs`);
+    return updated;
+  }
+
+  /**
    * Re-applies the current classification rules to every job not fixed by
    * hand. Runs on boot, so improving a rule fixes jobs already stored. Not an
    * event: the job itself did not change.
@@ -111,6 +136,7 @@ export class PipelineService {
       }
     }
     if (updated) this.logger.log(`Reclassified ${updated} jobs with the current rules`);
+    await this.refreshLanguages();
     await this.regroup();
 
     // Generic postings (talent pools, open applications) stored before the
@@ -164,7 +190,7 @@ export class PipelineService {
     const adapter = ADAPTERS[source.kind];
     try {
       if (!adapter) throw new Error(`No adapter for kind "${source.kind}"`);
-      const { body, jobs } = await adapter.fetch(source.key, (adapter.proxied && this.proxiedFetcher) || this.fetcher);
+      const { body, jobs } = await adapter.fetch(source.key, (adapter.proxied && this.proxiedFetcher) || (adapter.chrome ? this.chromeFetcher : this.fetcher));
       result.fetched = jobs.length;
       await this.db.transaction(async (tx) => {
         await this.saveSnapshot(tx, source.id, body, jobs.length, now);
@@ -246,7 +272,7 @@ export class PipelineService {
       const firstSeenAt = backfill && r.postedAt && r.postedAt < now ? r.postedAt : now;
       const inserted = await tx.insert(Job, {
         companyId: source.companyId, sourceId: source.id, externalId: c.externalId,
-        title: r.title, location: r.location, region, remote: r.remote, department: r.department,
+        title: r.title, location: r.location, region, remote: r.remote, department: r.department, languages: languagesInTitle(r.title),
         family: classifyFamily(r.title, r.department), level: c.fields.level, url: r.url, postedAt: r.postedAt,
         firstSeenAt, lastSeenAt: now, removedAt: null,
         openSince: openSinceFor(now, r.postedAt, isRepost ? removedSince.get(fp) : []),
@@ -265,6 +291,7 @@ export class PipelineService {
       const region = regionFor(r.location, r.remote);
       await tx.update(Job, ch.id, {
         title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url,
+        languages: [...new Set([...h.languages, ...languagesInTitle(r.title)])].sort(),
         ...(h.manualOverride ? {} : { family: classifyFamily(r.title, r.department), level: ch.fields.level, region }),
         fingerprint: fingerprint(source.companyId, r.title, h.manualOverride ? h.region : region),
         lastSeenAt: now, lastEventType: 'changed', lastEventAt: now,
@@ -282,6 +309,7 @@ export class PipelineService {
       const region = h.manualOverride ? h.region : regionFor(r.location, r.remote);
       await tx.update(Job, ro.id, {
         title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url,
+        languages: [...new Set([...h.languages, ...languagesInTitle(r.title)])].sort(),
         ...(h.manualOverride ? {} : { family: classifyFamily(r.title, r.department), level: ro.fields.level, region }),
         fingerprint: fingerprint(source.companyId, r.title, region),
         removedAt: null, lastSeenAt: now, lastEventType: 'reposted', lastEventAt: now,
