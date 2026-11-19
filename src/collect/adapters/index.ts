@@ -404,6 +404,101 @@ export function successFactorsTotal(body: string): number {
   return m ? Number(m[1] ?? m[2]) : 0;
 }
 
+/**
+ * Recruitis keys are the careers subdomain ("allwyn" for
+ * allwyn.jobs.recruitis.io). Locations are a comma list of cities, partly in
+ * Czech ("Prague, London, Atény"): one place per city.
+ */
+export function parseRecruitis(body: string, key: string): RawJob[] {
+  const data = JSON.parse(body) as { data?: any[] };
+  return (data.data ?? []).map((j) => {
+    const location = place(clean(j.location).split(',').map((p) => p.trim()).filter(Boolean).join(' / '));
+    return {
+      externalId: String(j.id ?? ''),
+      title: clean(j.title),
+      location,
+      remote: isRemote(location),
+      department: '',
+      // The page answers to "<id>-<any slug>"; the slug is cosmetic.
+      url: `https://jobs.recruitis.io/${enc(key)}/${enc(String(j.id ?? ''))}-${clean(j.title).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+      postedAt: toDate(j.postedAt),
+    };
+  });
+}
+
+/** Rippling keys are the board slug (ats.rippling.com/<slug>). The list has no dates. */
+export function parseRippling(body: string): RawJob[] {
+  const data = JSON.parse(body) as { items?: any[] };
+  return (data.items ?? []).map((j) => {
+    const locs = (Array.isArray(j.locations) ? j.locations : []) as any[];
+    const location = place(locs.map((l) => [l.city, l.state, l.country].map(clean).filter(Boolean).join(', ') || clean(l.name)).filter(Boolean).join(' / '));
+    return {
+      externalId: String(j.id ?? ''),
+      title: clean(j.name),
+      location,
+      remote: locs.some((l) => l.workplaceType === 'REMOTE') || isRemote(location),
+      department: clean(j.department?.name),
+      url: clean(j.url),
+      postedAt: null,
+    };
+  });
+}
+
+/**
+ * Talentadore keys are an opaque board id read off the employer's page
+ * ("rR1TqSR" for ELK Studios), so boards cannot be guessed. `updated` is the
+ * only trustworthy date (`start_date` can be the request time); being later
+ * than the real posting date, it never overstates a job's age.
+ */
+export function parseTalentadore(body: string): RawJob[] {
+  const data = JSON.parse(body) as { jobs?: any[] };
+  return (data.jobs ?? []).map((j) => {
+    const location = place([j.city, j.country].map(clean).filter(Boolean).join(', ') || clean(j.location));
+    return {
+      externalId: String(j.id ?? ''),
+      title: clean(j.name),
+      location,
+      remote: isRemote(location, j.name),
+      department: clean(j.business_unit_name),
+      url: clean(j.link),
+      postedAt: toDate(j.updated),
+    };
+  });
+}
+
+/**
+ * Factorial keys are the careers subdomain ("kwiff" for kwiff.factorial.com).
+ * No feed: the careers page groups jobs under an office heading, each in an
+ * `li.job-offer-item` with the job URL. No dates.
+ */
+export function parseFactorial(body: string): RawJob[] {
+  const jobs: RawJob[] = [];
+  for (const group of body.split(/data-target='job-filters\.officeGroup'/).slice(1)) {
+    const office = decodeHtml(clean(/<h3[^>]*>([\s\S]*?)<\/h3>/.exec(group)?.[1] ?? ''));
+    for (const item of group.split(/<li class='job-offer-item/).slice(1)) {
+      const url = /data-job-postings-url='([^']+)'/.exec(item)?.[1] ?? '';
+      const id = /-(\d+)$/.exec(url)?.[1];
+      const cells = [...item.matchAll(/<div class="text-sm[^"]*">([\s\S]*?)<\/div>/g)].map((m) => decodeHtml(clean(m[1])));
+      if (!id || !cells[0]) continue;
+      jobs.push({
+        externalId: id,
+        title: cells[0],
+        location: place(office),
+        remote: /data-is-remote='true'/.test(item) || /^remote$/i.test(cells[2] ?? ''),
+        department: cells[1] ?? '',
+        url,
+        postedAt: null,
+      });
+    }
+  }
+  return jobs;
+}
+
+export function factorialHost(key: string): string {
+  if (!/^[a-z0-9-]+$/i.test(key)) throw new Error(`Bad Factorial key "${key}": expected the careers subdomain`);
+  return `${key.toLowerCase()}.factorial.com`;
+}
+
 const single = (kind: string, url: (key: string) => string, parse: (body: string, key: string) => RawJob[], init?: (key: string) => FetchInit): Adapter => ({
   kind,
   async fetch(key, get) {
@@ -471,6 +566,11 @@ export const ADAPTERS: Record<string, Adapter> = {
       return { body: bodies.join('\n'), jobs };
     },
   },
+  recruitis: single('recruitis', (k) => `https://${enc(k)}.jobs.recruitis.io/api/jobs?limit=200`, parseRecruitis),
+  // 1000 per page is what the board's own page allows; boards are small.
+  rippling: single('rippling', (k) => `https://ats.rippling.com/api/v2/board/${enc(k)}/jobs?page=0&pageSize=1000`, parseRippling),
+  talentadore: single('talentadore', (k) => `https://ats.talentadore.com/positions/${enc(k)}/json?v=2`, parseTalentadore),
+  factorial: single('factorial', (k) => `https://${factorialHost(k)}/`, parseFactorial),
   pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
   workable: { ...single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable), proxied: true },

@@ -106,6 +106,13 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Light & Wonder', slug: 'light-and-wonder', domain: 'lnw.com', segment: 'supplier', hubs: ['UK', 'Bulgaria', 'Greece', 'Sweden'], sources: [{ kind: 'workday', key: 'lnw.wd5/LightWonderExternalCareers' }] },
   { name: 'IGT', slug: 'igt', domain: 'igt.com', segment: 'supplier', hubs: ['Poland', 'Serbia', 'Romania'], sources: [{ kind: 'successfactors', key: 'jobs.igt.com' }] },
   { name: 'Amusnet', slug: 'amusnet', domain: 'amusnet.com', segment: 'supplier', hubs: ['Bulgaria'], sources: [{ kind: 'successfactors', key: 'jobs.amusnet.com' }] },
+  // Added 19 Nov 2026 from the small-ATS sweep (docs/agents/sources.md).
+  { name: 'Allwyn (group)', slug: 'allwyn-group', domain: 'allwyn.com', segment: 'operator', hubs: ['Czechia', 'UK', 'Austria'], sources: [{ kind: 'recruitis', key: 'allwyn' }] },
+  { name: 'Kwiff', slug: 'kwiff', domain: 'kwiff.com', segment: 'operator', hubs: ['UK', 'Malta'], sources: [{ kind: 'factorial', key: 'kwiff' }] },
+  { name: 'White Hat Gaming', slug: 'white-hat-gaming', domain: 'whitehatgaming.com', segment: 'operator', hubs: ['Malta'], sources: [{ kind: 'rippling', key: 'whitehatgaming' }] },
+  { name: 'ELK Studios', slug: 'elk-studios', domain: 'elk-studios.com', segment: 'supplier', hubs: ['Sweden'], sources: [{ kind: 'talentadore', key: 'rR1TqSR' }] },
+  { name: 'Zitro', slug: 'zitro', domain: 'zitrogames.com', segment: 'supplier', hubs: ['Spain'], sources: [{ kind: 'workday', key: 'zitrogames.wd103/ZITRO' }] },
+  { name: 'Truevo', slug: 'truevo', domain: 'truevo.com', segment: 'payments', hubs: ['Malta'], sources: [{ kind: 'bamboohr', key: 'truevo' }] },
   // Operators: Americas and Australia
   { name: 'DraftKings', slug: 'draftkings', domain: 'draftkings.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'workday', key: 'draftkings.wd1/DraftKings' }] },
   { name: 'Fanatics Betting & Gaming', slug: 'fanatics-betting-gaming', domain: 'fanatics.com', segment: 'operator', hubs: ['North America', 'UK'], sources: [{ kind: 'greenhouse', key: 'fanaticsfbg' }] },
