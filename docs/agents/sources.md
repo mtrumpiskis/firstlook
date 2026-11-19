@@ -18,6 +18,10 @@ Traps found on the way:
 - Pinpoint answers an unknown subdomain with its demo board ("Head of DEI…").
 - BambooHR and Greenhouse slugs collide with unrelated firms (`pinnacle` is a
   NZ medical practice, `spin` a Mexican fintech, `apex`/`praxis` not gaming).
+- Ashby `kindred` is Kindred, a US home-swapping startup, not Kindred Group
+  (Unibet): it was in the seed list until 19 Nov 2026 and showed a "Public
+  Policy Lead" as an iGaming job. Wrong boards go in `WRONG_SOURCES` in
+  `watchlist.ts`, which switches them off on boot.
 - Teamtailor keys can be a custom career domain (`careers.relax-gaming.com`)
   or a regional account (`swishanalytics.na`); see `teamtailorHost()`.
 

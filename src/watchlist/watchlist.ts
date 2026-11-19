@@ -20,7 +20,6 @@ export interface WatchlistEntry {
 export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Betsson Group', slug: 'betsson', domain: 'betssongroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'greenhouse', key: 'betsson' }] },
   { name: 'LeoVegas Group', slug: 'leovegas', domain: 'leovegasgroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'ashby', key: 'leovegasgroup' }] },
-  { name: 'Kindred Group', slug: 'kindred', domain: 'kindredgroup.com', segment: 'operator', hubs: ['Malta', 'Sweden', 'UK'], sources: [{ kind: 'ashby', key: 'kindred' }] },
   { name: 'Evolution', slug: 'evolution', domain: 'evolution.com', segment: 'supplier', hubs: ['Malta', 'Georgia', 'Latvia'], sources: [{ kind: 'smartrecruiters', key: 'evolution' }] },
   { name: 'Entain', slug: 'entain', domain: 'entaingroup.com', segment: 'operator', hubs: ['UK', 'Gibraltar', 'Bulgaria'], sources: [{ kind: 'smartrecruiters', key: 'entain' }] },
   { name: 'Tipico', slug: 'tipico', domain: 'tipico.com', segment: 'operator', hubs: ['Malta', 'Germany'], sources: [{ kind: 'smartrecruiters', key: 'tipico' }] },
@@ -131,6 +130,15 @@ export const WATCHLIST: WatchlistEntry[] = [
  * open role was in the Americas or Australia. Their sources are switched off
  * on boot; their jobs stay in the archive.
  */
+/**
+ * Boards that turned out to belong to an unrelated company with the same short
+ * name. They are switched off on boot, so their jobs leave the site but stay in
+ * the archive. Check job titles before adding a board (docs/agents/sources.md).
+ */
+export const WRONG_SOURCES: { kind: string; key: string; why: string }[] = [
+  { kind: 'ashby', key: 'kindred', why: 'Kindred, a US home-swapping startup, not Kindred Group (Unibet)' },
+];
+
 export const RETIRED_SLUGS: string[] = [
   'penn-interactive',
   'kalshi',
