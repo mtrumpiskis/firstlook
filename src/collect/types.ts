@@ -40,6 +40,11 @@ export interface Adapter {
    * that rate-limit or block by source IP.
    */
   proxied?: boolean;
+  /**
+   * Sent with a Chrome fingerprint (impit), directly: for hosts that block
+   * Node's own fetch (Workday). A proxied adapter already gets one.
+   */
+  chrome?: boolean;
   /** Reads every open job for a board key, following pagination. */
   fetch(key: string, get: Fetcher): Promise<FetchResult>;
 }

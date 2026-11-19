@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import type { AppConfig } from '../config.js';
 import { Company, Job, JobDescription, JobSummary, Source } from '../entities/index.js';
 import { DescriptionsService, type DescribedJob } from './descriptions.service.js';
+import { jobLanguages } from '../pipeline/languages.js';
 import { jobSummarySchema, SUMMARY_INSTRUCTIONS, summaryInput, type JobSummaryContent } from './summary.js';
 import { shownSql } from '../pipeline/location.js';
 
@@ -136,6 +137,8 @@ export class SummariesService {
         outputTokens: response.usage?.output_tokens ?? 0,
       });
       await this.db.getRepository(JobSummary).save(row);
+      // The description often names languages the title does not.
+      await this.db.getRepository(Job).update(job.id, { languages: jobLanguages(job.title, summary.languages) });
       this.logger.log(`Summarised job ${job.id} (${job.kind}, ${description.length} chars, ${row.inputTokens}/${row.outputTokens} tokens)`);
       return ready(row);
     } catch (error) {

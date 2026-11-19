@@ -16,6 +16,7 @@ const state = {
   unseen: false,
   levels: new Set(),
   regions: new Set(),
+  languages: new Set(),
   statuses: new Set(),
   since: 'any',
   age: 'any',
@@ -107,11 +108,14 @@ function renderFilterGroups() {
   const groups = [
     ['Level', LEVELS, state.levels],
     ['Location', regions, state.regions],
+    // Spoken languages the job asks for (title or description); English is left out.
+    ['Language', (state.summary?.languages ?? []).map((l) => l.name), state.languages],
     ['Status', STATUSES, state.statuses],
   ];
   const box = $('filter-groups');
   box.replaceChildren();
   for (const [label, values, set] of groups) {
+    if (!values.length) continue;
     const options = el('div', { className: 'group-options' });
     for (const v of values) {
       options.append(pill(v, set.has(v), () => { set.has(v) ? set.delete(v) : set.add(v); refresh(); renderFilterGroups(); }));
@@ -129,7 +133,7 @@ function renderFilterGroups() {
     age.append(pill(label, state.age === value, () => { state.age = value; refresh(); renderFilterGroups(); }));
   }
   box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: 'Role age' }), age));
-  const active = state.levels.size + state.regions.size + state.statuses.size + (state.since !== 'any' ? 1 : 0) + (state.age !== 'any' ? 1 : 0);
+  const active = state.levels.size + state.regions.size + state.languages.size + state.statuses.size + (state.since !== 'any' ? 1 : 0) + (state.age !== 'any' ? 1 : 0);
   document.querySelectorAll('[data-filter-count]').forEach((n) => { n.textContent = active ? String(active) : ''; });
 }
 
@@ -142,6 +146,7 @@ function query(offset) {
   if (state.unseen) p.set('unseen', '1');
   if (state.levels.size) p.set('levels', [...state.levels].join(','));
   if (state.regions.size) p.set('regions', [...state.regions].join(','));
+  if (state.languages.size) p.set('languages', [...state.languages].join(','));
   if (state.statuses.size) p.set('statuses', [...state.statuses].join(','));
   if (state.since !== 'any') p.set('since', state.since);
   if (state.age !== 'any') p.set('age', state.age);
@@ -423,7 +428,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('clear-filters').addEventListener('click', () => {
-  state.levels.clear(); state.regions.clear(); state.statuses.clear(); state.since = 'any'; state.age = 'any';
+  state.levels.clear(); state.regions.clear(); state.languages.clear(); state.statuses.clear(); state.since = 'any'; state.age = 'any';
   state.family = 'All'; state.unseen = false;
   renderFilterGroups(); refresh();
 });
