@@ -114,4 +114,10 @@ describe('descriptionRequest: HiBob, Jobvite, Comeet', () => {
     expect(req.url).toBe('https://www.comeet.co/careers-api/2.0/company/E2.001/positions/E7.47E?token=ABC&details=true');
     expect(req.extract(JSON.stringify({ details: [{ name: 'Description', value: '<p>Deliver agile.</p>' }] }))).toContain('Deliver agile.');
   });
+  it('reads a Dayforce ad from the page data', () => {
+    const req = descriptionRequest({ kind: 'dayforce', key: 'rankgroup/CANDIDATEPORTAL', externalId: '1', url: 'https://jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL/jobs/1' });
+    const data = { props: { pageProps: { jobData: { jobPostingContent: { jobDescription: '<div><p>Welcome guests.</p></div>' } } } } };
+    expect(req.extract(`<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script></html>`)).toBe('Welcome guests.');
+    expect(req.extract('<html></html>')).toBe('');
+  });
 });

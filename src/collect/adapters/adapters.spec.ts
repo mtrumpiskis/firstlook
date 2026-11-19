@@ -10,6 +10,8 @@ import {
   parseJobvite,
   parseComeet,
   cometBoard,
+  parseDayforce,
+  dayforceBoard,
   parseLever,
   parsePersonio,
   parseRecruitee,
@@ -225,5 +227,41 @@ describe('parseComeet', () => {
   it('needs a "uid/token" key', () => {
     expect(() => cometBoard('E2.001')).toThrow();
     expect(cometBoard('E2.001/ABC123')).toEqual({ uid: 'E2.001', token: 'ABC123' });
+  });
+});
+
+describe('dayforce', () => {
+  const posting = (id: number, extra: object = {}) => ({
+    jobPostingId: id, jobTitle: `Role  ${id}`, hasVirtualLocation: false, isEvergreen: false, postingStartTimestampUTC: '2026-06-03T00:00:00+00:00',
+    postingLocations: [{ cityName: 'Cardiff', isoCountryCode: 'GB' }], ...extra,
+  });
+  it('maps postings, sorting and merging multi-site locations', () => {
+    const body = JSON.stringify({ jobPostings: [
+      posting(1),
+      posting(2, { isEvergreen: true, postingLocations: [{ cityName: 'Leeds', isoCountryCode: 'GB' }, { cityName: 'Bath', isoCountryCode: 'GB' }, { cityName: 'Bath', isoCountryCode: 'GB' }] }),
+    ] });
+    const jobs = parseDayforce(body, 'rankgroup/CANDIDATEPORTAL');
+    expect(jobs[0]).toMatchObject({ externalId: '1', title: 'Role 1', location: 'Cardiff, United Kingdom', url: 'https://jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL/jobs/1' });
+    expect(jobs[0].postedAt?.toISOString()).toBe('2026-06-03T00:00:00.000Z');
+    expect(jobs[1].location).toBe('Bath, United Kingdom / Leeds, United Kingdom');
+    expect(jobs[1].postedAt).toBeNull();
+  });
+  it('gets a CSRF token, then pages with the same session until maxCount', async () => {
+    const calls: { url: string; init?: any }[] = [];
+    const result = await ADAPTERS.dayforce.fetch('rankgroup/CANDIDATEPORTAL', async (url, init) => {
+      calls.push({ url, init });
+      if (url.endsWith('/api/auth/csrf')) { init!.jar!.set('sid', 'x'); return '{"csrfToken":"tok"}'; }
+      const start = JSON.parse(init!.body!).paginationStart;
+      const n = start === 0 ? 25 : 12;
+      return JSON.stringify({ maxCount: 37, jobPostings: Array.from({ length: n }, (_, i) => posting(start + i)) });
+    });
+    expect(result.jobs).toHaveLength(37);
+    expect(calls).toHaveLength(3);
+    expect(calls[1].init.headers['x-csrf-token']).toBe('tok');
+    expect(calls[1].init.jar).toBe(calls[0].init.jar);
+    expect(JSON.parse(calls[2].init.body).paginationStart).toBe(25);
+  });
+  it('needs a "namespace/site" key', () => {
+    expect(() => dayforceBoard('rankgroup')).toThrow();
   });
 });
