@@ -5,6 +5,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { PipelineModule } from '../pipeline/pipeline.module.js';
+import { VisitsModule } from '../visits/visits.module.js';
 import { mcpAuthMiddleware } from './mcp-auth.js';
 import { AdminTools, AgencyTools } from './tools.js';
 
@@ -19,7 +20,7 @@ const INSTRUCTIONS = [
 
 /** The providers McpModule searches for @Tool() methods. */
 @Module({
-  imports: [JobsModule, PipelineModule],
+  imports: [JobsModule, PipelineModule, VisitsModule],
   providers: [AgencyTools, AdminTools],
 })
 export class FirstlookToolsModule {}
