@@ -86,6 +86,12 @@ export class Job {
   @Column({ type: 'timestamptz', nullable: true }) linkedinSeenAt: Date | null;
   /** Dropped by an admin: never served. */
   @Column({ type: 'boolean', default: false }) hidden: boolean;
+  /**
+   * Another open job of this employer for the same role (same title, region
+   * and department): this one is folded into it on the site. Recomputed after
+   * every run (`PipelineService.regroup`).
+   */
+  @Index() @Column({ type: 'uuid', nullable: true }) groupedInto: string | null;
   /** An admin fixed family/level/region by hand: the classifier leaves them. */
   @Column({ type: 'boolean', default: false }) manualOverride: boolean;
 }
