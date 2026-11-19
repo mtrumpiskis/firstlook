@@ -248,6 +248,7 @@ export class SiteController {
     const result = await this.jobs.search({ companyId: company.id, allFamilies: true, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE });
     if (page > 1 && !result.jobs.length) return this.notFound(res, `${basePath}?page=${page}`);
     const regions = await this.site.companyRegions(company.id);
+    const activity = page === 1 ? await this.jobs.hiringActivity(company.id) : null;
     const spread = regions.slice(0, 4).map((r) => `${n(r.count)} ${r.region === 'Remote' ? 'remote' : r.region === 'Other' ? 'elsewhere' : `in ${r.region}`}`).join(', ');
     const intro = result.matching
       ? `${company.name} has ${n(result.matching)} open ${result.matching === 1 ? 'job' : 'jobs'}${spread ? ` (${spread})` : ''}. We read ${company.name}'s own careers page every hour, so new roles appear here soon after they are published.`
@@ -274,6 +275,7 @@ export class SiteController {
       page,
       pageSize: PAGE_SIZE,
       basePath,
+      hiring: activity ? { company: company.name, activity } : undefined,
       linkGroups: [
         { title: 'Similar employers', links: peers.map((c) => ({ label: c.name, href: companyPath(c.slug), count: c.count })) },
         { title: 'Browse by location', links: REGION_FACETS.filter((r) => regions.some((x) => x.region === r.value)).map((r) => ({ label: r.label, href: landingPath(undefined, r) })) },
