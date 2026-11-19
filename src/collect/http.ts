@@ -24,7 +24,7 @@ export function makeFetcher(userAgent: string, timeoutMs = 20_000, fetchImpl?: t
   return async (url: string, init?: FetchInit) => {
     const res = await publicFetch(url, {
       method: init?.method ?? 'GET',
-      headers: { 'user-agent': userAgent, accept: ACCEPT, ...(init ? { 'content-type': 'application/json' } : {}) },
+      headers: { 'user-agent': userAgent, accept: ACCEPT, ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}), ...init?.headers },
       body: init?.body,
       timeoutMs,
       maxBytes: MAX_RESPONSE_BYTES,
@@ -48,8 +48,12 @@ export function makeProxiedFetcher(proxyUrl: string, timeoutMs = 30_000): Fetche
     // impit wants header tuples and a byte body, not a Headers object or string.
     const res = await client.fetch(url, {
       method: init?.method ?? 'GET',
-      headers: [['accept', ACCEPT], ...(init ? [['content-type', 'application/json'] as [string, string]] : [])],
-      body: init ? new TextEncoder().encode(init.body) : undefined,
+      headers: [
+        ['accept', ACCEPT],
+        ...(init?.body !== undefined ? [['content-type', 'application/json'] as [string, string]] : []),
+        ...Object.entries(init?.headers ?? {}),
+      ],
+      body: init?.body !== undefined ? new TextEncoder().encode(init.body) : undefined,
     });
     check(res.status, url);
     const body = await readCapped(res, MAX_RESPONSE_BYTES);

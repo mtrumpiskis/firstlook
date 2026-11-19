@@ -1,5 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
-import { clean, place, toDate, type Adapter, type RawJob } from '../types.js';
+import { clean, place, toDate, type Adapter, type FetchInit, type RawJob } from '../types.js';
 
 const enc = encodeURIComponent;
 const isRemote = (...texts: unknown[]) =>
@@ -218,6 +218,92 @@ export function parseWorkday(body: string, key: string): RawJob[] {
   });
 }
 
+/**
+ * HiBob keys are the careers subdomain ("paysafe" for
+ * paysafe.careers.hibob.com). The job-ad API answers 401 unless the same name
+ * is sent in a `companyidentifier` header.
+ */
+export function parseHiBob(body: string, key: string): RawJob[] {
+  const data = JSON.parse(body) as { jobAdDetails?: any[] };
+  return (data.jobAdDetails ?? []).map((j) => {
+    // Sites read "Ireland - Dublin": country first, then the city.
+    const [country, ...city] = clean(j.site).split(/\s+-\s+/);
+    const location = place(city.length ? `${city.join(' - ')}, ${country}` : country || j.country);
+    return {
+      externalId: String(j.id),
+      title: clean(j.title),
+      location,
+      remote: String(j.workspaceTypeId ?? '').toLowerCase() === 'remote',
+      department: clean(j.department),
+      url: `https://${key}.careers.hibob.com/jobs/${j.id}`,
+      postedAt: toDate(j.publishedAt),
+    };
+  });
+}
+
+/**
+ * Jobvite keys are the board name ("pragmaticplay" for
+ * jobs.jobvite.com/pragmaticplay). The jobs page is plain HTML with a table of
+ * title and location; there is no department or date in it.
+ */
+export function parseJobvite(body: string, key: string): RawJob[] {
+  const jobs: RawJob[] = [];
+  const row = /<td class="jv-job-list-name">\s*<a href="([^"]+)">([\s\S]*?)<\/a>\s*<\/td>\s*<td class="jv-job-list-location">([\s\S]*?)<\/td>/g;
+  for (const m of body.matchAll(row)) {
+    const id = m[1].split('/job/')[1]?.split(/[/?#]/)[0];
+    if (!id) continue;
+    jobs.push({
+      externalId: id,
+      title: clean(decodeHtml(m[2])),
+      location: place(decodeHtml(m[3])),
+      remote: isRemote(m[3]),
+      department: '',
+      url: `https://jobs.jobvite.com/${key}/job/${id}`,
+      postedAt: null,
+    });
+  }
+  return jobs;
+}
+
+function decodeHtml(text: string): string {
+  return text.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+}
+
+/**
+ * Comeet keys are "<company uid>/<token>", both read off the employer's own
+ * careers page ("E2.001/2E1E…": the token is public, it ships in the page).
+ */
+export function cometBoard(key: string): { uid: string; token: string } {
+  const m = /^([A-Za-z0-9.]+)\/([A-Za-z0-9]+)$/.exec(key);
+  if (!m) throw new Error(`Bad Comeet key "${key}"`);
+  return { uid: m[1], token: m[2] };
+}
+
+const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+/** "RO" -> "Romania"; anything that is not a two-letter code comes back as is. */
+function countryName(code: unknown): string {
+  if (typeof code !== 'string' || !code) return '';
+  try { return /^[A-Za-z]{2}$/.test(code) ? regionNames.of(code.toUpperCase()) ?? code : code; } catch { return code; }
+}
+
+export function parseComeet(body: string, key: string): RawJob[] {
+  const { uid } = cometBoard(key);
+  const data = JSON.parse(body) as any[];
+  return (Array.isArray(data) ? data : []).map((j) => {
+    const loc = j.location ?? {};
+    return {
+      externalId: String(j.uid),
+      title: clean(j.name),
+      location: place([loc.city, countryName(loc.country)].filter(Boolean).join(', ') || loc.name),
+      remote: j.workplace_type === 'Remote' || loc.is_remote === true && j.workplace_type !== 'Hybrid' && j.workplace_type !== 'On-site',
+      department: clean(j.department),
+      // The employer's page is only a job link when it carries the position id.
+      url: [j.url_active_page, j.url_comeet_hosted_page].find((u) => typeof u === 'string' && u.includes(String(j.uid))) ?? j.url_comeet_hosted_page ?? `https://www.comeet.com/jobs/${uid}/${j.uid}`,
+      postedAt: null,
+    };
+  });
+}
+
 /** Lever keys are the board slug, prefixed "eu:" for boards on Lever's EU cluster. */
 export function leverUrl(key: string): string {
   const eu = key.startsWith('eu:');
@@ -235,10 +321,10 @@ export function teamtailorHost(key: string): string {
   return /^[a-z0-9-]+(\.na)?$/i.test(key) ? `${key}.teamtailor.com` : key;
 }
 
-const single = (kind: string, url: (key: string) => string, parse: (body: string, key: string) => RawJob[]): Adapter => ({
+const single = (kind: string, url: (key: string) => string, parse: (body: string, key: string) => RawJob[], init?: (key: string) => FetchInit): Adapter => ({
   kind,
   async fetch(key, get) {
-    const body = await get(url(key));
+    const body = await get(url(key), init?.(key));
     return { body, jobs: parse(body, key) };
   },
 });
@@ -254,6 +340,9 @@ export const ADAPTERS: Record<string, Adapter> = {
   // An unknown Pinpoint subdomain answers with Pinpoint's demo board, not a
   // 404: check the company name on the first run.
   breezy: single('breezy', (k) => `https://${enc(k)}.breezy.hr/json`, parseBreezy),
+  hibob: single('hibob', (k) => `https://${enc(k)}.careers.hibob.com/api/job-ad`, parseHiBob, (k) => ({ headers: { companyidentifier: k } })),
+  jobvite: single('jobvite', (k) => `https://jobs.jobvite.com/${enc(k)}/jobs`, parseJobvite),
+  comeet: single('comeet', (k) => { const { uid, token } = cometBoard(k); return `https://www.comeet.co/careers-api/2.0/company/${enc(uid)}/positions?token=${enc(token)}&details=false`; }, parseComeet),
   pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
   workable: { ...single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable), proxied: true },
