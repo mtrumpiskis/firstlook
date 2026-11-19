@@ -6,6 +6,12 @@ import {
   leverUrl,
   parsePinpoint,
   parseGreenhouse,
+  parseHiBob,
+  parseJobvite,
+  parseComeet,
+  cometBoard,
+  parseDayforce,
+  dayforceBoard,
   parseLever,
   parsePersonio,
   parseRecruitee,
@@ -137,7 +143,7 @@ describe('feed parsers', () => {
     const calls: { url: string; body: any }[] = [];
     const page = (n: number) => JSON.stringify({ total: 0, jobPostings: Array.from({ length: n }, (_, i) => ({ title: 'T', externalPath: `/job/X/T_${calls.length}-${i}`, locationsText: 'X' })) });
     const result = await ADAPTERS.workday.fetch('draftkings.wd1/DraftKings', async (url, init) => {
-      calls.push({ url, body: JSON.parse(init!.body) });
+      calls.push({ url, body: JSON.parse(init!.body!) });
       return page(calls.length === 1 ? 20 : 3);
     });
     expect(calls.map((c) => c.body.offset)).toEqual([0, 20]);
@@ -161,5 +167,101 @@ describe('feed parsers', () => {
     const b = parseWorkable(JSON.stringify({ jobs: [job('Sofia')] }), 'nuvei')[0];
     expect(a.location).toBe('Limassol, Cyprus / Sofia, Bulgaria');
     expect(b.location).toBe(a.location);
+  });
+});
+
+describe('parseHiBob', () => {
+  const body = JSON.stringify({
+    jobAdDetails: [
+      { id: 'a1', title: 'Accounting  Specialist', department: 'Finance', site: 'Ireland - Dublin', country: 'Ireland', workspaceTypeId: 'hybrid', publishedAt: '2026-10-14T14:35:02.312541Z' },
+      { id: 'b2', title: 'Engineer', department: 'Technology', site: 'Brazil - Sao Paulo', country: 'Brazil', workspaceTypeId: 'remote', publishedAt: null },
+      { id: 'c3', title: 'Analyst', department: '', site: '', country: 'Bulgaria', workspaceTypeId: 'onsite' },
+    ],
+  });
+  it('turns "Country - City" sites into "City, Country" and reads remote', () => {
+    const jobs = parseHiBob(body, 'paysafe');
+    expect(jobs.map((j) => j.location)).toEqual(['Dublin, Ireland', 'Sao Paulo, Brazil', 'Bulgaria']);
+    expect(jobs.map((j) => j.remote)).toEqual([false, true, false]);
+    expect(jobs[0]).toMatchObject({ externalId: 'a1', title: 'Accounting Specialist', url: 'https://paysafe.careers.hibob.com/jobs/a1' });
+    expect(jobs[0].postedAt?.toISOString()).toBe('2026-10-14T14:35:02.312Z');
+  });
+  it('sends the company in a header', async () => {
+    const calls: unknown[][] = [];
+    await ADAPTERS.hibob.fetch('paysafe', async (...args) => { calls.push(args); return body; });
+    expect(calls[0]).toEqual(['https://paysafe.careers.hibob.com/api/job-ad', { headers: { companyidentifier: 'paysafe' } }]);
+  });
+});
+
+describe('parseJobvite', () => {
+  const html = `<table><tbody>
+    <tr><td class="jv-job-list-name">
+        <a href="/pragmaticplay/job/o0JUAfwX">Head of Lobby</a></td>
+      <td class="jv-job-list-location">
+
+            Sliema,
+            Malta
+      </td></tr>
+    <tr><td class="jv-job-list-name"><a href="/pragmaticplay/job/og84AfwM">R&amp;D Lead (Remote)</a></td>
+      <td class="jv-job-list-location">Sofia, Bulgaria</td></tr></tbody></table>`;
+  it('reads the job table', () => {
+    const jobs = parseJobvite(html, 'pragmaticplay');
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]).toMatchObject({ externalId: 'o0JUAfwX', title: 'Head of Lobby', location: 'Sliema, Malta', url: 'https://jobs.jobvite.com/pragmaticplay/job/o0JUAfwX' });
+    expect(jobs[1]).toMatchObject({ title: 'R&D Lead (Remote)', remote: false });
+  });
+  it('returns nothing for a page without jobs', () => {
+    expect(parseJobvite('<html></html>', 'x')).toEqual([]);
+  });
+});
+
+describe('parseComeet', () => {
+  const body = JSON.stringify([
+    { uid: 'E7.47E', name: 'Agile Delivery Manager', department: 'Technology', workplace_type: 'Hybrid', url_active_page: 'https://jobs.888.com/888-position/?uid=E7.47E', location: { name: 'Israel', country: 'IL', city: 'Herzliya Pituach', is_remote: true } },
+    { uid: 'E1.00A', name: 'Support Agent', department: 'CS', url_active_page: 'https://jobs.888.com/', url_comeet_hosted_page: 'https://www.comeet.com/jobs/E2.001/E1.00A', workplace_type: 'Remote', location: { name: 'Ceuta', country: 'ES', city: 'Ceuta', is_remote: false } },
+  ]);
+  it('maps positions and workplace type', () => {
+    const jobs = parseComeet(body, 'E2.001/ABC123');
+    expect(jobs[0]).toMatchObject({ externalId: 'E7.47E', location: 'Herzliya Pituach, Israel', remote: false, url: 'https://jobs.888.com/888-position/?uid=E7.47E' });
+    expect(jobs[1]).toMatchObject({ location: 'Ceuta, Spain', remote: true, url: 'https://www.comeet.com/jobs/E2.001/E1.00A' });
+  });
+  it('needs a "uid/token" key', () => {
+    expect(() => cometBoard('E2.001')).toThrow();
+    expect(cometBoard('E2.001/ABC123')).toEqual({ uid: 'E2.001', token: 'ABC123' });
+  });
+});
+
+describe('dayforce', () => {
+  const posting = (id: number, extra: object = {}) => ({
+    jobPostingId: id, jobTitle: `Role  ${id}`, hasVirtualLocation: false, isEvergreen: false, postingStartTimestampUTC: '2026-06-03T00:00:00+00:00',
+    postingLocations: [{ cityName: 'Cardiff', isoCountryCode: 'GB' }], ...extra,
+  });
+  it('maps postings, sorting and merging multi-site locations', () => {
+    const body = JSON.stringify({ jobPostings: [
+      posting(1),
+      posting(2, { isEvergreen: true, postingLocations: [{ cityName: 'Leeds', isoCountryCode: 'GB' }, { cityName: 'Bath', isoCountryCode: 'GB' }, { cityName: 'Bath', isoCountryCode: 'GB' }] }),
+    ] });
+    const jobs = parseDayforce(body, 'rankgroup/CANDIDATEPORTAL');
+    expect(jobs[0]).toMatchObject({ externalId: '1', title: 'Role 1', location: 'Cardiff, United Kingdom', url: 'https://jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL/jobs/1' });
+    expect(jobs[0].postedAt?.toISOString()).toBe('2026-06-03T00:00:00.000Z');
+    expect(jobs[1].location).toBe('Bath, United Kingdom / Leeds, United Kingdom');
+    expect(jobs[1].postedAt).toBeNull();
+  });
+  it('gets a CSRF token, then pages with the same session until maxCount', async () => {
+    const calls: { url: string; init?: any }[] = [];
+    const result = await ADAPTERS.dayforce.fetch('rankgroup/CANDIDATEPORTAL', async (url, init) => {
+      calls.push({ url, init });
+      if (url.endsWith('/api/auth/csrf')) { init!.jar!.set('sid', 'x'); return '{"csrfToken":"tok"}'; }
+      const start = JSON.parse(init!.body!).paginationStart;
+      const n = start === 0 ? 25 : 12;
+      return JSON.stringify({ maxCount: 37, jobPostings: Array.from({ length: n }, (_, i) => posting(start + i)) });
+    });
+    expect(result.jobs).toHaveLength(37);
+    expect(calls).toHaveLength(3);
+    expect(calls[1].init.headers['x-csrf-token']).toBe('tok');
+    expect(calls[1].init.jar).toBe(calls[0].init.jar);
+    expect(JSON.parse(calls[2].init.body).paginationStart).toBe(25);
+  });
+  it('needs a "namespace/site" key', () => {
+    expect(() => dayforceBoard('rankgroup')).toThrow();
   });
 });

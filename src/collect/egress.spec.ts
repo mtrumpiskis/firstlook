@@ -85,4 +85,23 @@ describe('publicFetch and makeFetcher', () => {
     expect(await get('https://ok.example.com/')).toBe('hello');
     await expect(get('https://ok.example.com/missing')).rejects.toThrow(/HTTP 404/);
   });
+
+  it('makeFetcher keeps a cookie jar between calls and sends extra headers', async () => {
+    const seen: Record<string, string>[] = [];
+    const impl = (async (_url: string, init?: RequestInit) => {
+      seen.push({ ...(init?.headers as Record<string, string>) });
+      const res = new Response('{}');
+      res.headers.append('set-cookie', 'sid=abc; Path=/; HttpOnly');
+      res.headers.append('set-cookie', 'csrf=x%7Cy; Secure');
+      return res;
+    }) as unknown as typeof fetch;
+    const get = makeFetcher('test', 1000, impl);
+    const jar = new Map<string, string>();
+    await get('https://d.example.com/a', { jar });
+    await get('https://d.example.com/b', { jar, headers: { 'x-csrf-token': 't' } });
+    expect(seen[0].cookie).toBeUndefined();
+    expect(seen[1].cookie).toBe('sid=abc; csrf=x%7Cy');
+    expect(seen[1]['x-csrf-token']).toBe('t');
+    expect(seen[1]['content-type']).toBeUndefined();
+  });
 });

@@ -18,6 +18,10 @@ Traps found on the way:
 - Pinpoint answers an unknown subdomain with its demo board ("Head of DEI…").
 - BambooHR and Greenhouse slugs collide with unrelated firms (`pinnacle` is a
   NZ medical practice, `spin` a Mexican fintech, `apex`/`praxis` not gaming).
+- Ashby `kindred` is Kindred, a US home-swapping startup, not Kindred Group
+  (Unibet): it was in the seed list until 19 Nov 2026 and showed a "Public
+  Policy Lead" as an iGaming job. Wrong boards go in `WRONG_SOURCES` in
+  `watchlist.ts`, which switches them off on boot.
 - Teamtailor keys can be a custom career domain (`careers.relax-gaming.com`)
   or a regional account (`swishanalytics.na`); see `teamtailorHost()`.
 
@@ -25,19 +29,23 @@ Traps found on the way:
 
 | Employer | ATS | Board |
 | --- | --- | --- |
-| Pragmatic Play | Jobvite | jobs.jobvite.com/pragmaticplay |
-| 888 / evoke | Comeet | comeet.co/jobs/E2.001 (via jobs.888.com) |
-| Rank Group | Dayforce | jobs.dayforcehcm.com/en-GB/rankgroup/CANDIDATEPORTAL |
 | ELK Studios | Talentadore | ats.talentadore.com |
 | Betby | Sage HR | talent.sage.hr |
 | Allwyn (group) | Recruitis | allwyn.jobs.recruitis.io |
-| Paysafe | HiBob | paysafe.careers.hibob.com |
-| AstroPay | HiBob | astropay.careers.hibob.com |
-| PayRetailers | HiBob | payretailers.careers.hibob.com |
 | White Hat Gaming | Rippling | ats.rippling.com/whitehatgaming |
 | Zimpler | Jobylon | careers.zimpler.com |
 | Xtremepush | Personio (.com) | xtremepush.jobs.personio.com (feed empty on 18 Nov) |
-| Allwyn Lottery Solutions, Allwyn North America, betPawa, Logifuture | Workable | allwynls, allwynnorthamerica, betpawa, logifuture: seen in search results, not checked (Workable rate limit) |
+| Allwyn North America, betPawa | Workable | allwynnorthamerica (1 US job), betpawa (0 jobs on 19 Nov): not added, Europe-only site / empty |
+
+Now supported (19 Nov 2026): Pragmatic Play (Jobvite `pragmaticplay`, HTML list,
+no dates), evoke/888 (Comeet `E2.001/<token>`, token read off jobs.888.com),
+Paysafe (HiBob `paysafe`, needs a `companyidentifier` header). AstroPay (HiBob,
+only Argentina/Uruguay roles) and PayRetailers (HiBob, 0 jobs) were left out.
+Rank Group is on Dayforce (`rankgroup/CANDIDATEPORTAL`): the search API answers
+403 without the cookie and `x-csrf-token` from `GET /api/auth/csrf`, so the
+adapter uses the fetcher's cookie jar (`FetchInit.jar`, direct fetcher only).
+187 jobs on 19 Nov, mostly Mecca/Grosvenor venue staff; Mauritius and South
+Africa roles are collected but hidden by the Europe-only filter.
 
 ## Blocks and what gets past them (tested 18 Nov 2026)
 
@@ -105,3 +113,19 @@ Left out on purpose:
   two may be false negatives. Operators and affiliates look saturated: one new
   board from ~3,900 probes.
 
+## Added 19 Nov 2026 (second pass)
+
+| Employer | ATS key | Checked |
+| --- | --- | --- |
+| Enteractive | Teamtailor `enteractive` | 9 jobs, Malta HQ |
+| Gamingtec | BambooHR `gamingtec` | 10 jobs: Limassol, Yerevan, some with no location |
+| QuinnBet | BambooHR `quinnbet` | 4 jobs: Gibraltar, Ireland (site is 403 to bots; logo skipped) |
+| Allwyn Lottery Solutions | Workable `allwynls` | 2 UK jobs |
+| Logifuture | Workable `logifuture` | 5 jobs, mostly Romania |
+
+A further ~450 slug guesses (Malta/UK/Nordic/DACH operators, suppliers, KYC,
+affiliates) across Greenhouse, Ashby, Lever, SmartRecruiters, Recruitee,
+Teamtailor, Personio and BambooHR found nothing else. Slug guessing is now
+exhausted for well-known names; the remaining big gaps are the unsupported
+ATS in the table above (a Jobvite, Comeet, HiBob or Dayforce adapter would add
+Pragmatic Play, 888/evoke, Rank, Paysafe, AstroPay, PayRetailers).

@@ -1,7 +1,7 @@
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import type { RawJob } from '../collect/types.js';
 import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
-import { fingerprint, isShownRegion, regionFor, regionForCountry, shownSql } from './location.js';
+import { fingerprint, firstPlace, groupDuplicates, isShownRegion, joinLocations, regionFor, regionForCountry, shownSql } from './location.js';
 
 describe('classifyFamily', () => {
   it.each([
@@ -106,6 +106,12 @@ describe('regionFor', () => {
     expect(['Malta', 'Remote', 'Other', 'France'].every(isShownRegion)).toBe(true);
     expect(['North America', 'Latin America', 'Asia-Pacific', 'Africa', 'Middle East'].some(isShownRegion)).toBe(false);
     expect(shownSql()).toContain("j.region NOT IN ('North America'");
+  });
+
+  it('hides stale open jobs and folded postings, unless asked to keep folded ones', () => {
+    expect(shownSql()).toContain("j.removedAt IS NOT NULL OR j.lastSeenAt > now() - interval '7 days'");
+    expect(shownSql()).toContain('j.groupedInto IS NULL');
+    expect(shownSql('j', { grouped: true })).not.toContain('groupedInto');
   });
 
   it('fingerprints ignore case, accents and bracketed suffixes', () => {
@@ -224,5 +230,44 @@ describe('isCollectable', () => {
     for (const url of ['', 'javascript:alert(1)', 'data:text/html,x', '/careers/1', undefined as unknown as string]) {
       expect(isCollectable(raw({ url }))).toBe(false);
     }
+  });
+});
+
+describe('groupDuplicates', () => {
+  const at = (d: string) => new Date(`2026-11-${d}T10:00:00Z`);
+  const job = (id: string, title: string, firstSeen: string, more: Partial<{ companyId: string; region: string; department: string }> = {}) =>
+    ({ id, companyId: 'c1', title, region: 'Malta', department: 'Support', firstSeenAt: at(firstSeen), ...more });
+
+  it('folds the same role into the first one seen, then the lowest id', () => {
+    const g = groupDuplicates([
+      job('b', 'Danish speaking - Customer Service', '10'),
+      job('c', 'Danish Speaking Customer Service', '12'),
+      job('a', 'danish speaking customer service', '10'),
+    ]);
+    expect(Object.fromEntries(g)).toEqual({ a: null, b: 'a', c: 'a' });
+  });
+
+  it('keeps apart other languages, teams, regions and employers', () => {
+    const g = groupDuplicates([
+      job('a', 'Customer Support (German)', '10'),
+      job('b', 'Customer Support (Italian)', '10'),
+      job('c', 'Customer Support (German)', '11', { department: 'VIP' }),
+      job('d', 'Customer Support (German)', '11', { region: 'Spain' }),
+      job('e', 'Customer Support (German)', '11', { companyId: 'c2' }),
+    ]);
+    expect([...g.values()].every((v) => v === null)).toBe(true);
+  });
+});
+
+describe('joinLocations', () => {
+  it('names each place once, in order, splitting already-merged ones', () => {
+    expect(joinLocations(['Odense, Denmark', 'Aarhus, Denmark / Odense, Denmark', 'aarhus, denmark', ''])).toBe('Odense, Denmark / Aarhus, Denmark');
+  });
+
+  it('counts the places past the third', () => {
+    expect(joinLocations(['A', 'B', 'C', 'D', 'E'])).toBe('A / B / C +2 more');
+    expect(firstPlace('A / B / C +2 more')).toBe('A');
+    expect(firstPlace('A +2 more')).toBe('A');
+    expect(firstPlace("St Julian's")).toBe("St Julian's");
   });
 });

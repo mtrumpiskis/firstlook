@@ -3,14 +3,14 @@ import { gzipSync } from 'node:zlib';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, MoreThan, type EntityManager } from 'typeorm';
+import { DataSource, In, IsNull, MoreThan, Not, type EntityManager } from 'typeorm';
 import { ADAPTERS } from '../collect/adapters/index.js';
 import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
-import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type FetchedJob, type JobFields } from './diff.js';
-import { fingerprint, regionFor } from './location.js';
+import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, TRACKED_FIELDS, type FetchedJob, type JobFields } from './diff.js';
+import { fingerprint, groupDuplicates, regionFor, shownSql, STALE_AFTER_DAYS } from './location.js';
 
 export interface SourceRunResult {
   sourceId: string;
@@ -77,6 +77,12 @@ export class PipelineService {
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    await this.regroup();
+    const staleSince = new Date(Date.now() - STALE_AFTER_DAYS * 86_400_000);
+    const stale = sources.filter((s) => s.consecutiveFailures > 0 && results.some((r) => r.sourceId === s.id && !r.ok) && (!s.lastOkAt || s.lastOkAt < staleSince));
+    if (stale.length) {
+      this.logger.warn(`Stale for ${STALE_AFTER_DAYS}+ days, jobs hidden: ${stale.map((s) => `${companies.get(s.companyId)?.name ?? '?'} (${s.kind}/${s.key})`).join(', ')}`);
+    }
     const sum = (k: keyof SourceRunResult) => results.reduce((n, r) => n + (Number(r[k]) || 0), 0);
     this.logger.log(
       `Run finished in ${Math.round((Date.now() - started) / 1000)}s: ${results.filter((r) => r.ok).length}/${results.length} sources ok, ` +
@@ -105,6 +111,7 @@ export class PipelineService {
       }
     }
     if (updated) this.logger.log(`Reclassified ${updated} jobs with the current rules`);
+    await this.regroup();
 
     // Generic postings (talent pools, open applications) stored before the
     // filter existed are closed quietly: no "removed" event, since the
@@ -116,6 +123,36 @@ export class PipelineService {
       this.logger.log(`Closed ${generic.length} generic postings (talent pools, open applications)`);
     }
     return updated;
+  }
+
+  /**
+   * Folds open jobs that are the same role (same employer, title, region and
+   * department) into one shown job: see `groupDuplicates`. Jobs no longer
+   * shown (closed, hidden, stale) are unfolded, so a closed primary hands the
+   * card to the next posting. Runs after every collection and on boot.
+   */
+  async regroup(): Promise<number> {
+    const open = await this.db
+      .createQueryBuilder(Job, 'j')
+      .select(['j.id', 'j.companyId', 'j.title', 'j.region', 'j.department', 'j.firstSeenAt', 'j.groupedInto'])
+      .where(`j.removedAt IS NULL AND ${shownSql('j', { grouped: true })}`)
+      .getMany();
+    const next = groupDuplicates(open);
+    const repo = this.db.getRepository(Job);
+    let moved = 0;
+    for (const j of open) {
+      const into = next.get(j.id) ?? null;
+      if (into !== j.groupedInto) {
+        await repo.update(j.id, { groupedInto: into });
+        moved++;
+      }
+    }
+    const shownIds = new Set(open.map((j) => j.id));
+    const leftover = (await repo.find({ where: { groupedInto: Not(IsNull()) }, select: { id: true } })).filter((j) => !shownIds.has(j.id));
+    if (leftover.length) await repo.update({ id: In(leftover.map((j) => j.id)) }, { groupedInto: null });
+    const folded = [...next.values()].filter(Boolean).length;
+    if (moved || leftover.length) this.logger.log(`Regrouped postings of the same role: ${folded} folded into another job`);
+    return folded;
   }
 
   async runSource(source: Source, companyName: string): Promise<SourceRunResult> {
@@ -234,9 +271,21 @@ export class PipelineService {
       counts.changed++;
     }
 
+    // Back under the same id: take the feed's current details, which may have
+    // changed while it was down, and record them as a version.
     for (const ro of diff.reopened) {
-      await tx.update(Job, ro.id, { removedAt: null, lastSeenAt: now, lastEventType: 'reposted', lastEventAt: now });
-      await event(ro.id, 'reposted', { reopened: true });
+      const h = heldById.get(ro.id)!;
+      const r = rawByExternal.get(h.externalId)!;
+      const region = h.manualOverride ? h.region : regionFor(r.location, r.remote);
+      await tx.update(Job, ro.id, {
+        title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url,
+        ...(h.manualOverride ? {} : { family: classifyFamily(r.title, r.department), level: ro.fields.level, region }),
+        fingerprint: fingerprint(source.companyId, r.title, region),
+        removedAt: null, lastSeenAt: now, lastEventType: 'reposted', lastEventAt: now,
+      });
+      const changes = Object.fromEntries(TRACKED_FIELDS.filter((k) => h[k] !== ro.fields[k]).map((k) => [k, [h[k], ro.fields[k]]]));
+      await version(ro.id, { ...ro.fields, url: r.url });
+      await event(ro.id, 'reposted', { reopened: true, ...changes });
       counts.reposted++;
     }
 
