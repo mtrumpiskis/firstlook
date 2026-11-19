@@ -20,7 +20,6 @@ export interface WatchlistEntry {
 export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Betsson Group', slug: 'betsson', domain: 'betssongroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'greenhouse', key: 'betsson' }] },
   { name: 'LeoVegas Group', slug: 'leovegas', domain: 'leovegasgroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'ashby', key: 'leovegasgroup' }] },
-  { name: 'Kindred Group', slug: 'kindred', domain: 'kindredgroup.com', segment: 'operator', hubs: ['Malta', 'Sweden', 'UK'], sources: [{ kind: 'ashby', key: 'kindred' }] },
   { name: 'Evolution', slug: 'evolution', domain: 'evolution.com', segment: 'supplier', hubs: ['Malta', 'Georgia', 'Latvia'], sources: [{ kind: 'smartrecruiters', key: 'evolution' }] },
   { name: 'Entain', slug: 'entain', domain: 'entaingroup.com', segment: 'operator', hubs: ['UK', 'Gibraltar', 'Bulgaria'], sources: [{ kind: 'smartrecruiters', key: 'entain' }] },
   { name: 'Tipico', slug: 'tipico', domain: 'tipico.com', segment: 'operator', hubs: ['Malta', 'Germany'], sources: [{ kind: 'smartrecruiters', key: 'tipico' }] },
@@ -40,6 +39,11 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Pragmatic Play', slug: 'pragmatic-play', domain: 'pragmaticplay.com', segment: 'supplier', hubs: ['Malta', 'Bulgaria', 'Gibraltar'], sources: [{ kind: 'jobvite', key: 'pragmaticplay' }] },
   { name: 'evoke (888)', slug: 'evoke', domain: 'evokegaming.com', segment: 'operator', hubs: ['Gibraltar', 'UK', 'Romania'], sources: [{ kind: 'comeet', key: 'E2.001/2E1E65019E98A3E6519E98A311461427' }] },
   { name: 'Paysafe', slug: 'paysafe', domain: 'paysafe.com', segment: 'payments', hubs: ['Bulgaria', 'Ireland', 'UK'], sources: [{ kind: 'hibob', key: 'paysafe' }] },
+  { name: 'Enteractive', slug: 'enteractive', domain: 'enteractive.com', segment: 'platform', hubs: ['Malta'], sources: [{ kind: 'teamtailor', key: 'enteractive' }] },
+  { name: 'Gamingtec', slug: 'gamingtec', domain: 'gamingtec.com', segment: 'platform', hubs: ['Cyprus', 'Armenia'], sources: [{ kind: 'bamboohr', key: 'gamingtec' }] },
+  { name: 'QuinnBet', slug: 'quinnbet', segment: 'operator', hubs: ['Gibraltar', 'Ireland'], sources: [{ kind: 'bamboohr', key: 'quinnbet' }] },
+  { name: 'Allwyn Lottery Solutions', slug: 'allwyn-lottery-solutions', domain: 'allwyn.com', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'workable', key: 'allwynls' }] },
+  { name: 'Logifuture', slug: 'logifuture', domain: 'logifuture.com', segment: 'platform', hubs: ['Romania'], sources: [{ kind: 'workable', key: 'logifuture' }] },
   { name: 'EveryMatrix', slug: 'everymatrix', domain: 'everymatrix.com', segment: 'platform', hubs: ['Malta', 'Romania'], sources: [{ kind: 'teamtailor', key: 'everymatrix' }] },
   { name: 'Gentoo Media', slug: 'gentoo-media', domain: 'gentoomedia.com', segment: 'affiliate', hubs: ['Malta'], sources: [{ kind: 'teamtailor', key: 'gentoomedia' }] },
   { name: 'Glitnor Group', slug: 'glitnor', domain: 'lckygroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'teamtailor', key: 'glitnor' }] },
@@ -134,6 +138,15 @@ export const WATCHLIST: WatchlistEntry[] = [
  * open role was in the Americas or Australia. Their sources are switched off
  * on boot; their jobs stay in the archive.
  */
+/**
+ * Boards that turned out to belong to an unrelated company with the same short
+ * name. They are switched off on boot, so their jobs leave the site but stay in
+ * the archive. Check job titles before adding a board (docs/agents/sources.md).
+ */
+export const WRONG_SOURCES: { kind: string; key: string; why: string }[] = [
+  { kind: 'ashby', key: 'kindred', why: 'Kindred, a US home-swapping startup, not Kindred Group (Unibet)' },
+];
+
 export const RETIRED_SLUGS: string[] = [
   'penn-interactive',
   'kalshi',
