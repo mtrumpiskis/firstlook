@@ -1,5 +1,5 @@
 import { likeLiteral } from './jobs.service.js';
-import { displayStatus, historyEntry, httpUrl, linkedinState, list, maltaMidnight } from './jobs.logic.js';
+import { dateKind, displayStatus, historyEntry, jobAge, httpUrl, linkedinState, list, maltaMidnight } from './jobs.logic.js';
 
 describe('jobs logic', () => {
   const now = new Date('2026-11-18T10:00:00Z');
@@ -51,5 +51,30 @@ describe('httpUrl', () => {
     expect(httpUrl('https://jobs.example.com/1')).toBe('https://jobs.example.com/1');
     expect(httpUrl('HTTP://x.example.com')).toBe('HTTP://x.example.com');
     for (const bad of ['javascript:alert(1)', ' javascript:alert(1)', 'data:text/html,x', '//evil.example.com', '', null, undefined]) expect(httpUrl(bad)).toBe('');
+  });
+});
+
+describe('job age', () => {
+  const now = new Date('2026-11-19T12:00:00Z');
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+
+  it('flags roles first posted 90+ days and a year+ ago', () => {
+    expect(jobAge(daysAgo(89), now)).toBe('recent');
+    expect(jobAge(daysAgo(90), now)).toBe('old');
+    expect(jobAge(daysAgo(364), now)).toBe('old');
+    expect(jobAge(daysAgo(365), now)).toBe('very-old');
+  });
+
+  it('prints "first seen" only when firstSeenAt is our own sighting', () => {
+    // Created while we watched: firstSeenAt is when we saw it.
+    expect(dateKind(daysAgo(2), null, daysAgo(2))).toBe('seen');
+    // Backfill dated from the employer's posting date: not our sighting.
+    expect(dateKind(daysAgo(400), daysAgo(400), daysAgo(400))).toBe('posted');
+    // Backfill with no employer date: we did first see it then.
+    expect(dateKind(daysAgo(30), null, daysAgo(30))).toBe('seen');
+    // Repost of a role listed months earlier.
+    expect(dateKind(daysAgo(1), null, daysAgo(200))).toBe('posted');
+    // New job whose employer date is older than our sighting.
+    expect(dateKind(daysAgo(1), daysAgo(120), daysAgo(120))).toBe('posted');
   });
 });

@@ -108,6 +108,7 @@ export class SiteController {
       remote: job.remote,
       postedAt: job.postedAt ? new Date(job.postedAt) : null,
       firstSeenAt: new Date(job.firstSeenAt),
+      openSince: new Date(job.openSince),
       description: description ?? '',
       url: SITE_URL + found.path,
     });

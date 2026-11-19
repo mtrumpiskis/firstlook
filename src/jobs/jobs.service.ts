@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, IsNull } from 'typeorm';
 import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
-import { displayStatus, historyEntry, httpUrl, linkedinState, maltaMidnight, STATUS_WINDOW_DAYS, type HistoryEntry } from './jobs.logic.js';
+import { dateKind, displayStatus, historyEntry, httpUrl, jobAge, linkedinState, maltaMidnight, OLD_AFTER_DAYS, STATUS_WINDOW_DAYS, type HistoryEntry, type JobAge } from './jobs.logic.js';
 import { joinLocations, shownSql } from '../pipeline/location.js';
 
 export interface JobQuery {
@@ -14,6 +14,8 @@ export interface JobQuery {
   regions?: string[];
   statuses?: string[];
   since?: 'today' | '7d';
+  /** recent: first posted under OLD_AFTER_DAYS ago; old: at least that. */
+  age?: 'recent' | 'old';
   unseen?: boolean;
   companyId?: string;
   /** List this region's jobs first (the visitor's country). Ignored when regions are filtered. */
@@ -41,6 +43,12 @@ export interface JobCard {
   status: string;
   url: string;
   firstSeenAt: string;
+  /** Earliest moment the role is known to have been listed (survives reposts). */
+  openSince: string;
+  /** seen: print "first seen" from firstSeenAt; posted: print "posted" from openSince. */
+  dateKind: 'seen' | 'posted';
+  /** recent | old (90+ days) | very-old (a year or more), from openSince. */
+  age: JobAge;
   linkedin: string;
   linkedinLagDays: number | null;
 }
@@ -94,6 +102,9 @@ export class JobsService {
     if (query.unseen) qb.andWhere('j.linkedinCheckedAt IS NOT NULL AND j.linkedinSeenAt IS NULL');
     if (query.since === 'today') qb.andWhere('j.firstSeenAt >= :since', { since: maltaMidnight(now) });
     if (query.since === '7d') qb.andWhere('j.firstSeenAt >= :since', { since: new Date(now.getTime() - 7 * 86_400_000) });
+    const oldBefore = new Date(now.getTime() - OLD_AFTER_DAYS * 86_400_000);
+    if (query.age === 'recent') qb.andWhere('j.openSince > :oldBefore', { oldBefore });
+    if (query.age === 'old') qb.andWhere('j.openSince <= :oldBefore', { oldBefore });
     if (query.statuses?.length) {
       const types = query.statuses.map((s) => ({ New: 'created', Changed: 'changed', Reposted: 'reposted' })[s]).filter(Boolean);
       qb.andWhere('j.lastEventType IN (:...types) AND j.lastEventAt >= :recent', {
@@ -131,7 +142,8 @@ export class JobsService {
     return {
       id: j.id, path: jobPath({ id: j.id, title: j.title, company: c?.c_name ?? '' }), title: j.title, company: c?.c_name ?? '', companySlug: c?.c_slug ?? '', logo: c?.c_domain ? `/api/logos/${c.c_slug}` : null, location: j.location, region: j.region, remote: j.remote,
       family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: httpUrl(j.url),
-      firstSeenAt: j.firstSeenAt.toISOString(), linkedin: li,
+      firstSeenAt: j.firstSeenAt.toISOString(), openSince: j.openSince.toISOString(),
+      dateKind: dateKind(j.firstSeenAt, j.postedAt, j.openSince), age: jobAge(j.openSince, now), linkedin: li,
       linkedinLagDays: li === 'seen' && j.linkedinSeenAt ? Math.max(0, Math.round((j.linkedinSeenAt.getTime() - j.firstSeenAt.getTime()) / 86_400_000)) : null,
     };
   }

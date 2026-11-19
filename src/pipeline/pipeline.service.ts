@@ -9,7 +9,7 @@ import { makeFetcher, makeProxiedFetcher } from '../collect/http.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
-import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, TRACKED_FIELDS, type FetchedJob, type JobFields } from './diff.js';
+import { diffJobs, isCollectable, mergeDuplicates, openSinceFor, removalsLookSafe, TRACKED_FIELDS, type FetchedJob, type JobFields } from './diff.js';
 import { fingerprint, groupDuplicates, regionFor, shownSql, STALE_AFTER_DAYS } from './location.js';
 
 export interface SourceRunResult {
@@ -227,9 +227,11 @@ export class PipelineService {
     // again under a new id.
     const since = new Date(now.getTime() - REPOST_WINDOW_DAYS * 86_400_000);
     const recentlyRemoved = diff.created.length
-      ? await tx.find(Job, { where: { companyId: source.companyId, removedAt: MoreThan(since) }, select: { id: true, fingerprint: true } })
+      ? await tx.find(Job, { where: { companyId: source.companyId, removedAt: MoreThan(since) }, select: { id: true, fingerprint: true, openSince: true } })
       : [];
-    const removedFingerprints = new Set(recentlyRemoved.map((j) => j.fingerprint));
+    // A repost inherits the closed role's openSince, so its age does not restart.
+    const removedSince = new Map<string, Date[]>();
+    for (const j of recentlyRemoved) removedSince.set(j.fingerprint, [...(removedSince.get(j.fingerprint) ?? []), j.openSince]);
 
     // A source's first collection is a backfill: those jobs existed before we
     // watched, so they are "imported" (no New badge, not in the change feed's
@@ -239,7 +241,7 @@ export class PipelineService {
       const r = rawByExternal.get(c.externalId)!;
       const region = regionFor(r.location, r.remote);
       const fp = fingerprint(source.companyId, r.title, region);
-      const isRepost = !backfill && removedFingerprints.has(fp);
+      const isRepost = !backfill && removedSince.has(fp);
       const type = backfill ? 'imported' : isRepost ? 'reposted' : 'created';
       const firstSeenAt = backfill && r.postedAt && r.postedAt < now ? r.postedAt : now;
       const inserted = await tx.insert(Job, {
@@ -247,6 +249,7 @@ export class PipelineService {
         title: r.title, location: r.location, region, remote: r.remote, department: r.department,
         family: classifyFamily(r.title, r.department), level: c.fields.level, url: r.url, postedAt: r.postedAt,
         firstSeenAt, lastSeenAt: now, removedAt: null,
+        openSince: openSinceFor(now, r.postedAt, isRepost ? removedSince.get(fp) : []),
         lastEventType: type, lastEventAt: now, fingerprint: fp,
       });
       const id = inserted.identifiers[0].id as string;

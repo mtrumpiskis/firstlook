@@ -1,6 +1,6 @@
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import type { RawJob } from '../collect/types.js';
-import { diffJobs, isCollectable, mergeDuplicates, removalsLookSafe, type HeldJob } from './diff.js';
+import { diffJobs, isCollectable, mergeDuplicates, openSinceFor, removalsLookSafe, type HeldJob } from './diff.js';
 import { fingerprint, firstPlace, groupDuplicates, isShownRegion, joinLocations, regionFor, regionForCountry, shownSql } from './location.js';
 
 describe('classifyFamily', () => {
@@ -269,5 +269,24 @@ describe('joinLocations', () => {
     expect(firstPlace('A / B / C +2 more')).toBe('A');
     expect(firstPlace('A +2 more')).toBe('A');
     expect(firstPlace("St Julian's")).toBe("St Julian's");
+  });
+});
+
+describe('openSinceFor', () => {
+  const now = new Date('2026-11-19T12:00:00Z');
+
+  it('is now for a brand-new job without an employer date', () => {
+    expect(openSinceFor(now, null)).toEqual(now);
+  });
+
+  it('takes an earlier employer date but never a future or junk one', () => {
+    expect(openSinceFor(now, new Date('2025-06-01T00:00:00Z'))).toEqual(new Date('2025-06-01T00:00:00Z'));
+    expect(openSinceFor(now, new Date('2027-01-01T00:00:00Z'))).toEqual(now);
+    expect(openSinceFor(now, new Date(0))).toEqual(now);
+  });
+
+  it('keeps the age of the role a repost replaces', () => {
+    const original = new Date('2025-02-01T00:00:00Z');
+    expect(openSinceFor(now, new Date('2026-11-18T00:00:00Z'), [new Date('2025-09-01T00:00:00Z'), original])).toEqual(original);
   });
 });

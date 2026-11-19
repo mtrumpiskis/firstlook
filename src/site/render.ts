@@ -36,6 +36,31 @@ export function seenText(iso: string, now: Date): string {
   return days <= 1 ? 'first seen yesterday' : `first seen ${days} days ago`;
 }
 
+/** "today", "yesterday", "12 days ago", "14 months ago", "3 years ago". */
+export function agoText(iso: string, now: Date): string {
+  const days = Math.floor((now.getTime() - new Date(iso).getTime()) / 86400000);
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 60) return `${days} days ago`;
+  if (days < 730) return `${Math.round(days / 30.44)} months ago`;
+  return `${Math.floor(days / 365.25)} years ago`;
+}
+
+type Dated = Pick<JobCard, 'firstSeenAt' | 'openSince' | 'dateKind' | 'age'>;
+
+/** The card's date line: when we first saw it, or when the role was first posted if earlier. */
+export function dateLine(job: Dated, now: Date): string {
+  return job.dateKind === 'posted' ? `posted ${agoText(job.openSince, now)}` : seenText(job.firstSeenAt, now);
+}
+
+/** The old-role flag (empty for recent roles). openSince is a lower bound, so the claim always holds. */
+export function ageFlag(job: Dated): string {
+  if (job.age === 'recent') return '';
+  const text = job.age === 'very-old' ? 'Over a year old' : '90+ days old';
+  const title = `First posted ${dateText(new Date(job.openSince))}. Roles listed this long are often always-open postings.`;
+  return ` <span class="age-flag age-${e(job.age)}" title="${e(title)}">${text}</span>`;
+}
+
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 function logo(job: Pick<JobCard, 'company' | 'logo'>, extra = ''): string {
@@ -53,7 +78,7 @@ export function jobCard(job: JobCard, now: Date): string {
   <div class="card-top">${logo(job)}${tag}</div>
   <div><h3>${e(job.title)}</h3><div class="company">${e(job.company)}</div></div>
   <div class="meta">${e(whereLine(job))}</div>
-  <div class="seen">${e(seenText(job.firstSeenAt, now))}</div>
+  <div class="seen">${e(dateLine(job, now))}${ageFlag(job)}</div>
 </a>`;
 }
 
@@ -216,6 +241,13 @@ function descriptionBlock(text: string, company: string): string {
 </section>`;
 }
 
+/** A sentence under the apply button for roles first posted 90+ days ago. */
+export function ageNote(job: Dated): string {
+  if (job.age === 'recent') return '';
+  const when = job.age === 'very-old' ? 'over a year ago' : 'more than 90 days ago';
+  return `<p class="note age-note">First posted on ${e(dateText(new Date(job.openSince)))}, ${when}. Roles listed this long are often always-open postings, so check with the employer that it is still being filled.</p>`;
+}
+
 export function jobPage(input: JobPageInput, now = new Date()): string {
   const { job } = input;
   const imported = job.history.some((h) => h.type === 'imported');
@@ -225,6 +257,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
     ['Area', job.family !== 'Other' ? job.family : ''],
     ['Department', job.department],
     ['Posted by employer', job.postedAt ? dateText(new Date(job.postedAt)) : ''],
+    ['First posted', job.dateKind === 'posted' && job.openSince !== job.postedAt ? dateText(new Date(job.openSince)) : ''],
     ['First seen', !imported ? dateTimeText(new Date(job.firstSeenAt)) : ''],
     ['Last checked', dateTimeText(new Date(job.lastSeenAt))],
   ] as [string, string][]).filter(([, v]) => v);
@@ -244,7 +277,8 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <article class="job-main">
     <div class="job-head">${logo(job, ' logo-lg')}<div><a class="company-link" href="${e(companyPath(job.companySlug))}">${e(job.company)}</a>${tag ? ` ${tag}` : ''}</div></div>
     ${closed}
-    <div class="job-actions">${apply}<span class="fine">${e(seenText(job.firstSeenAt, now))}</span></div>
+    <div class="job-actions">${apply}<span class="fine">${e(dateLine(job, now))}${ageFlag(job)}</span></div>
+    ${job.closed ? '' : ageNote(job)}
     ${input.summary ? summaryBox(input.summary) : ''}
     ${input.description ? descriptionBlock(input.description, job.company) : `<p class="note">The full description is on ${e(job.company)}'s site.</p>`}
   </article>
