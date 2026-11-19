@@ -122,7 +122,7 @@ function layout(meta: PageMeta, crumbs: Crumb[], heading: string, sub: string, b
   <meta property="og:url" content="${e(url)}">
   <meta property="og:title" content="${e(meta.title)}">
   <meta property="og:description" content="${e(meta.description)}">
-  <meta property="og:image" content="${e(meta.ogImage ?? `${SITE_URL}/og.png`)}">
+  <meta property="og:image" content="${e(meta.ogImage ?? `${SITE_URL}/og.png?v=2`)}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="en_GB">
