@@ -79,6 +79,7 @@ const GENERIC_POSTING = new RegExp(
     String.raw`\bregister with us\b`,
     String.raw`\bsend us your (cv|resume|résumé|application)\b`,
     String.raw`\bdon'?t see (a|the|your) (right )?(role|job|position)\b`,
+    String.raw`\bcan'?t find (a|the|your) (right )?(role|job|position)\b`,
     String.raw`\binitiativbewerbung\b`,
     String.raw`\bcandidature spontan[ée]e\b`,
     String.raw`\bcandidatura espont[aá]nea\b`,

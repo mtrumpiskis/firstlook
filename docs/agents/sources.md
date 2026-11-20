@@ -269,3 +269,13 @@ Traps:
   Pin-Up and Stars Partners (own pages), SoftConstruct (PeopleForce,
   `peopleforce.softconstruct.com`, unsupported), FDJ United/Kindred (own
   site `careers.fdjunited.com`), William Hill (Avature, see above).
+- Second gap check (20 Nov 2026), comparing BBJ's company pages with ours:
+  added Boosta (Greenhouse `boosta`, Ukraine), Legend (Lever `Legend`),
+  Growe (Greenhouse `growetalents`), BrainRocket (Greenhouse
+  `brainrocketltd`), Traffic Label (Teamtailor `jobs.trafficlabel.com`) and
+  North Star Network (Teamtailor `northstarnetwork-1711439398`, mostly the
+  Americas). Left out: Revpanda (BambooHR `revpanda`, 25 jobs, no location
+  in the feed). BBJ's other gaps are US/Australia-only (PrizePicks, Penn,
+  BetMGM, Bally's Interactive, Sportsbet) or own career pages with few jobs
+  (Quantum, Immense, Mediacle, Skores, 10bet, Pinnacle). Name matching
+  misses evoke (888) and Bally's Intralot: we have both.
