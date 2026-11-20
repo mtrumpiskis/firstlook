@@ -171,6 +171,13 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'BV Group', slug: 'bv-group', segment: 'operator', hubs: ['Gibraltar', 'UK'], sources: [{ kind: 'hibob', key: 'bvgroup' }] },
   { name: 'Spotlight Sports Group', slug: 'spotlight-sports-group', domain: 'spotlightsportsgroup.com', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'workable', key: 'spotlightsportsgroup' }] },
   { name: 'Campeón Gaming', slug: 'campeon-gaming', domain: 'campeongaming.com', segment: 'platform', hubs: ['Greece', 'Cyprus'], sources: [{ kind: 'workable', key: 'campeon-gaming' }] },
+  // Second bigbetjobs.com gap check, 20 Nov 2026. Revpanda (BambooHR `revpanda`) left out: its feed gives no location.
+  { name: 'Boosta', slug: 'boosta', domain: 'boosta.biz', segment: 'affiliate', hubs: ['Ukraine', 'Poland'], sources: [{ kind: 'greenhouse', key: 'boosta' }] },
+  { name: 'Legend', slug: 'legend', segment: 'affiliate', hubs: ['Slovakia', 'UK', 'Malta'], sources: [{ kind: 'lever', key: 'Legend' }] },
+  { name: 'Growe', slug: 'growe', domain: 'growe.com', segment: 'affiliate', hubs: ['Europe'], sources: [{ kind: 'greenhouse', key: 'growetalents' }] },
+  { name: 'BrainRocket', slug: 'brainrocket', domain: 'brainrocket.com', segment: 'platform', hubs: ['Cyprus', 'Poland'], sources: [{ kind: 'greenhouse', key: 'brainrocketltd' }] },
+  { name: 'Traffic Label', slug: 'traffic-label', domain: 'trafficlabel.com', segment: 'affiliate', hubs: ['Czechia'], sources: [{ kind: 'teamtailor', key: 'jobs.trafficlabel.com' }] },
+  { name: 'North Star Network', slug: 'north-star-network', domain: 'northstarnetwork.com', segment: 'affiliate', hubs: ['North America', 'France'], sources: [{ kind: 'teamtailor', key: 'northstarnetwork-1711439398' }] },
 ];
 
 /**
