@@ -29,6 +29,8 @@ const RULES: RegionRule[] = [
   eu('Cyprus', 'CY', w(String.raw`cyprus|limassol|nicosia|larnaca|paphos`)),
   eu('Gibraltar', 'GI', w('gibraltar')),
   eu('Isle of Man', 'IM', w(String.raw`isle of man|douglas`)),
+  eu('Jersey', 'JE', w(String.raw`(?<!new )jersey(?! city)|st\.? helier`)),
+  eu('Guernsey', 'GG', w(String.raw`guernsey|st\.? peter port`)),
   eu('Bulgaria', 'BG', w(String.raw`bulgaria|sofia|plovdiv|varna`)),
   eu('Spain', 'ES', w(String.raw`spain|españa|barcelona|madrid|m[aá]laga|marbella|valencia|seville|sevilla|murcia|palma`)),
   eu('Greece', 'GR', w(String.raw`greece|athens|thessaloniki`)),
