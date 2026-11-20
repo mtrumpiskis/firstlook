@@ -64,6 +64,9 @@ describe('regionFor', () => {
     ['London, UK / Sliema, Malta', false, 'UK'],
     ['Limassol', false, 'Cyprus'],
     ['Douglas, Isle of Man', false, 'Isle of Man'],
+    ['St Helier, Jersey', false, 'Jersey'],
+    ['Jersey City, New Jersey', false, 'North America'],
+    ['St Peter Port, Guernsey', false, 'Guernsey'],
     ['Sofia', false, 'Bulgaria'],
     ['Toscana', false, 'Italy'],
     ['Reggio Emilia Kennedy', false, 'Italy'],
@@ -196,6 +199,7 @@ describe('isGenericPosting', () => {
     'Initiativbewerbung (m/w/d)',
     'Candidature spontanée',
     "Don\u2019t see the right role?",
+    "Can't find a job that suits you?",
     'Open Day: Risk | Fraud | AML | Responsible Gambling | Financial Crime Opportunities',
   ])('hides %s', (title) => {
     expect(isGenericPosting(title)).toBe(true);
