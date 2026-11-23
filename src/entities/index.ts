@@ -133,6 +133,14 @@ export class Signup {
   @Index() @Column({ type: 'text' }) tokenHash: string;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
   @Column({ type: 'timestamptz', nullable: true }) lastSeenAt: Date | null;
+  /** Random, for the confirm and unsubscribe links in emails (not a login). */
+  @Index({ unique: true }) @Column({ type: 'text', nullable: true }) mailToken: string | null;
+  /** Set when the address clicked the confirmation link: only then does the daily email go out. */
+  @Column({ type: 'timestamptz', nullable: true }) confirmedAt: Date | null;
+  @Column({ type: 'timestamptz', nullable: true }) confirmSentAt: Date | null;
+  @Column({ type: 'timestamptz', nullable: true }) unsubscribedAt: Date | null;
+  /** The last daily email sent to this address (guards against sending twice). */
+  @Column({ type: 'timestamptz', nullable: true }) lastDigestAt: Date | null;
 }
 
 /** Per-agency key for the read-only agency MCP tools. Hash only. */

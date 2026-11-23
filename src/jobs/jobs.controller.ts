@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { DigestService } from '../digest/digest.service.js';
 import { SummariesService } from '../summaries/summaries.service.js';
 import { SIGNUP_LIMIT, SUMMARY_LIMIT } from '../throttle.js';
 import { z } from 'zod';
@@ -35,6 +36,7 @@ export class JobsController {
   constructor(
     private readonly jobs: JobsService,
     private readonly summaries: SummariesService,
+    private readonly digest: DigestService,
   ) {}
 
   /**
@@ -103,10 +105,18 @@ export class JobsController {
     return { ...(await this.jobs.summary()), visitorRegion: regionForCountry(country) };
   }
 
+  /**
+   * Stores the address and emails a confirmation link (double opt-in: the
+   * daily email only goes to confirmed addresses). `emailing` is false while
+   * no SMTP provider is configured, so the page does not say "check your inbox".
+   * The answer is the same whether or not the address was already signed up.
+   */
   @Throttle(SIGNUP_LIMIT)
   @Post('signups')
   @HttpCode(201)
   async signUp(@Body({ schema: signupSchema }) body: SignupDto) {
-    return { token: await this.jobs.signUp(body.email, body.company) };
+    const token = await this.jobs.signUp(body.email, body.company);
+    await this.digest.requestConfirmation(body.email);
+    return { token, emailing: this.digest.enabled };
   }
 }
