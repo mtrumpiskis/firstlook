@@ -9,6 +9,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { validateConfig, type AppConfig } from './config.js';
 import { dataSourceOptions } from './database/options.js';
 import { ContactModule } from './contact/contact.module.js';
+import { DigestModule } from './digest/digest.module.js';
 import { HealthController } from './health.controller.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LogosModule } from './logos/logos.module.js';
@@ -40,7 +41,7 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     ServeStaticModule.forRoot({
       rootPath: join(import.meta.dirname, '..', 'public'),
       // Server-rendered pages (src/site) are excluded so they reach their controller.
-      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml'],
+      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml', '/email/{*path}'],
       // /about serves about.html.
       serveStaticOptions: { extensions: ['html'] },
     }),
@@ -50,6 +51,7 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     FirstlookMcpModule,
     SiteModule,
     ContactModule,
+    DigestModule,
     VisitsModule,
   ],
   controllers: [HealthController],

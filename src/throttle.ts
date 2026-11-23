@@ -6,6 +6,8 @@
 export const DEFAULT_LIMIT = { ttl: 60_000, limit: 300 };
 /** POST /api/signups writes a row per new email: a handful per visitor is plenty. */
 export const SIGNUP_LIMIT = { default: { ttl: 10 * 60_000, limit: 5 } };
+/** /email/confirm and /email/unsubscribe write a row each: a person clicks a link or two. */
+export const EMAIL_LINK_LIMIT = { default: { ttl: 10 * 60_000, limit: 20 } };
 /** POST /api/contact writes a row per message: a few per visitor is plenty. */
 export const CONTACT_LIMIT = { default: { ttl: 10 * 60_000, limit: 5 } };
 /** POST /api/visits writes or bumps a row per page view: nobody reads 60 pages a minute. */
