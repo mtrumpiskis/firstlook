@@ -279,3 +279,9 @@ Traps:
   BetMGM, Bally's Interactive, Sportsbet) or own career pages with few jobs
   (Quantum, Immense, Mediacle, Skores, 10bet, Pinnacle). Name matching
   misses evoke (888) and Bally's Intralot: we have both.
+- Growth Leads (24 Nov 2026): `growthleads.bamboohr.com` now redirects to
+  bamboohr.com's home page (board closed or renamed), and growthleads.com has
+  no careers page (`/careers` 404). Not on Greenhouse, Lever, Ashby, Workable,
+  Recruitee, Personio or Teamtailor; SmartRecruiters `growthleads` is one
+  stale 2021 Leicester ad. Switched off via `WRONG_SOURCES`. Re-check before
+  re-adding them.
