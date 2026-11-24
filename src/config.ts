@@ -53,8 +53,8 @@ export const configSchema = z.object({
   // Unset: nothing is sent, sign-ups are stored as before.
   SMTP_URL: z.preprocess(blankAsUnset, z.string().regex(/^smtps?:\/\//).optional()),
   MAIL_FROM: z.preprocess(blankAsUnset, z.string().default('firstlook <jobs@firstlookroles.com>')),
-  // When the daily email goes out (Europe/Malta). The hourly collection runs at :00.
-  DIGEST_CRON: z.preprocess(blankAsUnset, z.string().default('30 7 * * *')),
+  // When the daily email goes out, in UTC (the copy says "12:00 UTC"). The hourly collection runs at :00.
+  DIGEST_CRON: z.preprocess(blankAsUnset, z.string().default('5 12 * * *')),
   // Jobs listed in one email; the rest are a link to the site.
   DIGEST_MAX_JOBS: z.preprocess(blankAsUnset, z.coerce.number().int().min(1).max(500).default(60)),
   // Confirmation emails per hour across all sign-ups (each one goes to an address nobody has verified yet).

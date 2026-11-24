@@ -167,12 +167,12 @@ ${sections}
 }
 
 function footerHtml(unsubscribeUrl: string): string {
-  return `You get this email every morning because you signed up at <a href="${SITE_URL}/" style="color:${SLATE};">firstlookroles.com</a>. Days with no new jobs send nothing.<br>
+  return `You get this email every day because you signed up at <a href="${SITE_URL}/" style="color:${SLATE};">firstlookroles.com</a>. Days with no new jobs send nothing.<br>
 <a href="${e(unsubscribeUrl)}" style="color:${SLATE};">Unsubscribe</a> (one click) · <a href="${SITE_URL}/#contact" style="color:${SLATE};">Contact us</a>`;
 }
 
 function footerText(unsubscribeUrl: string): string {
-  return `You get this email every morning because you signed up at firstlookroles.com.\nUnsubscribe (one click): ${unsubscribeUrl}`;
+  return `You get this email every day because you signed up at firstlookroles.com.\nUnsubscribe (one click): ${unsubscribeUrl}`;
 }
 
 // ---- confirmation ----
@@ -180,12 +180,12 @@ function footerText(unsubscribeUrl: string): string {
 export function confirmEmail(confirmUrl: string): Email {
   const subject = 'Confirm your firstlook daily email';
   const body = `<h1 style="margin:0 0 12px;font-family:Sora,${FONT};font-size:22px;color:${NAVY};">One click to confirm</h1>
-<p style="margin:0 0 20px;">Confirm your address and you'll get the new iGaming jobs every morning at 7:30 (Malta time). Free, and you can unsubscribe in one click.</p>
+<p style="margin:0 0 20px;">Confirm your address and you'll get the new iGaming jobs every day at midday (12:00 UTC). Free, and you can unsubscribe in one click.</p>
 <p style="margin:0 0 20px;">${button(confirmUrl, 'Confirm my email')}</p>
 <p style="margin:0;color:${SLATE};font-size:13px;">Or paste this link into your browser:<br><a href="${e(confirmUrl)}" style="color:${SLATE};word-break:break-all;">${e(confirmUrl)}</a></p>`;
   const footer = `Someone (hopefully you) entered this address at <a href="${SITE_URL}/" style="color:${SLATE};">firstlookroles.com</a>. If it wasn't you, ignore this email: nothing more will be sent.`;
-  const text = `One click to confirm\n\nConfirm your address and you'll get the new iGaming jobs every morning at 7:30 (Malta time). Free, and you can unsubscribe in one click.\n\nConfirm: ${confirmUrl}\n\nSomeone (hopefully you) entered this address at firstlookroles.com. If it wasn't you, ignore this email: nothing more will be sent.\n`;
-  return { subject, html: shell('Confirm your address to get the new iGaming jobs every morning.', body, footer), text };
+  const text = `One click to confirm\n\nConfirm your address and you'll get the new iGaming jobs every day at midday (12:00 UTC). Free, and you can unsubscribe in one click.\n\nConfirm: ${confirmUrl}\n\nSomeone (hopefully you) entered this address at firstlookroles.com. If it wasn't you, ignore this email: nothing more will be sent.\n`;
+  return { subject, html: shell('Confirm your address to get the new iGaming jobs every day.', body, footer), text };
 }
 
 export const confirmUrl = (token: string) => `${SITE_URL}/email/confirm?t=${encodeURIComponent(token)}`;
