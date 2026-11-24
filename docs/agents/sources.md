@@ -82,6 +82,36 @@ Fortuna, Tipsport, Mozzart, Meridianbet, Parimatch, GGPoker, crypto casinos
 Gaming1 and Prime Entertainment also have employer-hosted EU jobs pages, but
 their current custom pages do not expose a feed through a supported ATS adapter.
 
+Prime Entertainment now has a direct page adapter (`prime_entertainment`): its
+own server-rendered `/jobs` page contains article cards with role slugs,
+locations, departments and work types. The page only exposes relative posted
+labels, so `postedAt` stays null. Its source is checked through
+`https://primeentgroup.com/jobs`.
+
+Eeze was added on 24 Nov 2026 after confirming its employer careers page is
+Teamtailor and `https://careers.eeze.com/jobs.rss` returns the public feed (7
+Malta roles checked). Use the custom Teamtailor host as the key.
+
+Booming Games was added on 24 Nov 2026: its own careers page links to Personio,
+and `booming-games.jobs.personio.de/xml` returned two listed roles in Gibraltar
+(also Spain) and Malta. Both feed `createdAt` dates were from 2025 despite still
+appearing on the company's current openings page, so treat them as potentially
+stale and let the normal job-age rules apply.
+
+FUNNZ was added on 24 Nov 2026: its own careers page confirms Malta and Spain
+offices, and `https://careers.funnz.io/jobs.rss` returned the current Nordic
+Customer Service Specialist role in Malta. Use the custom Teamtailor host.
+
+GlobalBet was added on 24 Nov 2026: its own careers page links to BambooHR
+`mediastream`. The public listing returned four roles, including remote jobs
+and an on-site Sports Betting Trader in Mostar.
+
+NEXT.io was added on 24 Nov 2026: its official careers page links to BambooHR
+`igamingidol`; the live board returned six roles spanning Malta, UK and remote.
+Andaria was also added: its official careers page embeds BambooHR `andaria`,
+which returned nine roles including Outbound Sales Manager, Gaming. The board
+also contains two generic `Open Vacancy` postings.
+
 `stake` on Breezy is not Stake.com; Stake's parent Easygo is on Greenhouse.
 tombola, Coolbet and Tom Horn have valid Teamtailor boards with 0 jobs today.
 
