@@ -296,7 +296,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <aside class="job-side">
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>
     ${history}
-    <div class="nudge"><span>Get new jobs like this in a free email every morning.</span><a class="link-btn" href="/#signup">Sign up free</a></div>
+    <div class="nudge"><span>Get new jobs like this in a free daily email.</span><a class="link-btn" href="/#signup">Sign up free</a></div>
     ${input.facetLinks.length ? `<nav class="side-links" aria-label="More jobs like this"><h2>More jobs like this</h2><ul>${input.facetLinks.map((l) => `<li><a href="${e(l.href)}">${e(l.label)}</a></li>`).join('')}</ul></nav>` : ''}
   </aside>
 </div>
