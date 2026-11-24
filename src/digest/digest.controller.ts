@@ -29,7 +29,7 @@ export class DigestController {
   async confirm(@Query('t') token: unknown, @Res() res: Response) {
     const ok = isMailToken(token) && (await this.digest.confirm(token));
     sendPage(res, ok ? 200 : 404, ok
-      ? emailLinkPage({ path: '/email/confirm', heading: "You're subscribed", text: 'Every morning at 7:30 (Malta time) you will get the iGaming jobs that opened in the last 24 hours. Every email has a one-click unsubscribe link.' })
+      ? emailLinkPage({ path: '/email/confirm', heading: "You're subscribed", text: 'Every day at midday (12:00 UTC) you will get the iGaming jobs that opened in the last 24 hours. Every email has a one-click unsubscribe link.' })
       : emailLinkPage({ path: '/email/confirm', ...BAD_LINK }));
   }
 
@@ -40,7 +40,7 @@ export class DigestController {
     sendPage(res, 200, emailLinkPage({
       path: '/email/unsubscribe',
       heading: 'Unsubscribe from the daily email?',
-      text: 'You will stop getting the morning list of new iGaming jobs. You can sign up again any time.',
+      text: 'You will stop getting the daily list of new iGaming jobs. You can sign up again any time.',
       form: { action: `/email/unsubscribe?t=${encodeURIComponent(token)}`, label: 'Unsubscribe' },
     }));
   }

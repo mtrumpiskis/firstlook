@@ -259,7 +259,7 @@ export class JobsService {
     return { company: company.name, slug: company.slug, activity: await this.hiringActivity(company.id, now) };
   }
 
-  /** Events since a moment, for the agency MCP and the morning email. */
+  /** Events since a moment, for the agency MCP and the daily email. */
   async eventsSince(since: Date, limit: number) {
     return this.db
       .createQueryBuilder(JobEvent, 'e')
