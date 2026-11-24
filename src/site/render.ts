@@ -296,7 +296,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <aside class="job-side">
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>
     ${history}
-    <div class="nudge"><span>Get new jobs like this by email. Our daily digest starts soon.</span><a class="link-btn" href="/#signup">Sign up free</a></div>
+    <div class="nudge"><span>Get new jobs like this in a free email every morning.</span><a class="link-btn" href="/#signup">Sign up free</a></div>
     ${input.facetLinks.length ? `<nav class="side-links" aria-label="More jobs like this"><h2>More jobs like this</h2><ul>${input.facetLinks.map((l) => `<li><a href="${e(l.href)}">${e(l.label)}</a></li>`).join('')}</ul></nav>` : ''}
   </aside>
 </div>
@@ -407,5 +407,21 @@ export function notFoundPage(path: string, links: LinkItem[]): string {
     'Page not found',
     'The link may be old, or the job may have been removed a while ago.',
     `<div class="link-groups">${linkList('Browse open jobs', links)}</div>`,
+  );
+}
+
+// ---- email links (confirm, unsubscribe) ----
+
+/** A short page for the links in emails: a message and optionally a one-button form. Never indexed. */
+export function emailLinkPage(input: { path: string; heading: string; text: string; form?: { action: string; label: string } }): string {
+  const form = input.form
+    ? `<form method="post" action="${e(input.form.action)}"><button type="submit" class="btn btn-orange btn-big">${e(input.form.label)}</button></form>`
+    : '<p><a class="btn btn-navy" href="/">Browse the jobs</a></p>';
+  return layout(
+    { title: `${input.heading} · firstlook`, description: input.text, path: input.path, noindex: true },
+    [{ label: 'Home', href: '/' }, { label: 'Email' }],
+    input.heading,
+    input.text,
+    `<div class="prose-wrap">${form}</div>`,
   );
 }
