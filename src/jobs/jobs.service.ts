@@ -275,15 +275,22 @@ export class JobsService {
 
   // ---- sign-ups ----
 
-  /** Registers (or re-registers) an email and returns a fresh access token. */
-  async signUp(email: string, company: string): Promise<string> {
+  /**
+   * Registers (or re-registers) an email and returns a fresh access token.
+   * Filters are for the daily email. A re-sign-up replaces them only while the
+   * address is not an active subscriber: anyone can type any address, and a
+   * subscriber changes filters from the link in their emails.
+   */
+  async signUp(email: string, company: string, filters: { regions: string[]; families: string[] } = { regions: [], families: [] }): Promise<string> {
     const token = randomBytes(24).toString('base64url');
     // One statement, so two sign-ups with the same email cannot race into a
     // unique-key error. An empty company keeps the one already stored.
     await this.db.query(
-      `INSERT INTO signups (email, company, "tokenHash") VALUES ($1, $2, $3)
-       ON CONFLICT (email) DO UPDATE SET "tokenHash" = EXCLUDED."tokenHash", company = COALESCE(NULLIF(EXCLUDED.company, ''), signups.company)`,
-      [email.trim().toLowerCase(), company, sha256(token)],
+      `INSERT INTO signups (email, company, "tokenHash", regions, families) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (email) DO UPDATE SET "tokenHash" = EXCLUDED."tokenHash", company = COALESCE(NULLIF(EXCLUDED.company, ''), signups.company),
+         regions = CASE WHEN signups."confirmedAt" IS NULL OR signups."unsubscribedAt" IS NOT NULL THEN EXCLUDED.regions ELSE signups.regions END,
+         families = CASE WHEN signups."confirmedAt" IS NULL OR signups."unsubscribedAt" IS NOT NULL THEN EXCLUDED.families ELSE signups.families END`,
+      [email.trim().toLowerCase(), company, sha256(token), filters.regions, filters.families],
     );
     return token;
   }

@@ -57,6 +57,7 @@ async function loadSummary() {
   $('sub').textContent = `${s.allIncludingHidden.toLocaleString('en-GB')} open roles in Europe at ${s.companies} iGaming companies, updated every hour.`;
   renderPills();
   renderFilterGroups();
+  if (!$('signup').hidden) renderSignupPrefs();
 }
 
 function pill(label, pressed, onClick, extraClass = '', count) {
@@ -408,6 +409,7 @@ function openDialog(id) {
   overlay.hidden = false;
   document.body.classList.add('dialog-open');
   (id === 'job' ? overlay.querySelector('.close') : overlay.querySelector('input, button:not(.close)'))?.focus();
+  if (id === 'signup') renderSignupPrefs();
   if (id === 'filters') $('show-btn').textContent = state.last ? `Show ${state.last.matching.toLocaleString('en-GB')} jobs` : 'Show jobs';
 }
 function closeDialog(overlay) {
@@ -433,11 +435,47 @@ $('clear-filters').addEventListener('click', () => {
   renderFilterGroups(); refresh();
 });
 
+// Daily email filters in the sign-up dialog: countries (the visitor's own
+// pre-ticked) and areas. Nothing ticked means everything.
+function renderSignupPrefs() {
+  const s = state.summary;
+  const box = $('signup-prefs');
+  if (!s || box.dataset.ready) return;
+  box.dataset.ready = '1';
+  const names = (s.regions ?? []).map((r) => r.name).filter((r) => r !== 'Other');
+  const regions = [...HUBS.filter((h) => names.includes(h)), ...names.filter((n) => !HUBS.includes(n))];
+  const families = (s.families ?? []).map((f) => f.name).filter((f) => f !== 'Other');
+  // Long lists show the first `visible` (plus anything ticked) and a "More" pill for the rest.
+  const group = (legend, hint, name, values, checked, visible = Infinity) => {
+    const options = el('div', { className: 'group-options' });
+    const hidden = [];
+    values.forEach((v, i) => {
+      const input = el('input', { type: 'checkbox', name, value: v });
+      input.checked = checked.includes(v);
+      const label = el('label', { className: 'pill pref-pill' }, input, document.createTextNode(v));
+      if (i >= visible && !input.checked) { label.hidden = true; hidden.push(label); }
+      options.append(label);
+    });
+    if (hidden.length) {
+      const more = el('button', { type: 'button', className: 'pill', textContent: `+ ${hidden.length} more` });
+      more.addEventListener('click', () => { hidden.forEach((l) => { l.hidden = false; }); more.remove(); });
+      options.append(more);
+    }
+    return el('fieldset', { className: 'pref-group' }, el('legend', { textContent: legend }), el('p', { className: 'pref-hint', textContent: hint }), options);
+  };
+  box.replaceChildren(
+    group('Countries', 'Leave all unticked for every country in Europe.', 'regions', regions, s.visitorRegion ? [s.visitorRegion] : [], 8),
+    group('Areas', 'Leave all unticked for every area.', 'families', families, []),
+  );
+}
+
+const picked = (name) => [...document.querySelectorAll(`#signup-prefs input[name="${name}"]:checked`)].map((i) => i.value);
+
 $('signup-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('signup-error');
   err.hidden = true;
-  const body = { email: $('su-email').value.trim() };
+  const body = { email: $('su-email').value.trim(), regions: picked('regions'), families: picked('families') };
   try {
     const res = await fetch('/api/signups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid email address.' : 'Something went wrong. Please try again.');
@@ -449,7 +487,7 @@ $('signup-form').addEventListener('submit', async (e) => {
       done.textContent = `Almost done: we sent a confirmation link to ${body.email}. Click it to start getting the daily email (check spam if it isn't there in a minute).`;
       done.hidden = false;
       $('signup-intro').hidden = true;
-      $('su-email').closest('form').querySelectorAll('label, input, button[type=submit], .fine').forEach((el) => { el.hidden = true; });
+      $('su-email').closest('form').querySelectorAll('label[for=su-email], #su-email, #signup-prefs, button[type=submit], .fine').forEach((el) => { el.hidden = true; });
     } else {
       closeDialog($('signup'));
     }
