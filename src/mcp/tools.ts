@@ -199,7 +199,7 @@ export class AdminTools {
   })
   async listSignups(input: { limit: number }, ctx: McpContext) {
     requireAdmin(ctx);
-    return this.db.getRepository(Signup).find({ order: { createdAt: 'DESC' }, take: input.limit, select: { email: true, company: true, createdAt: true, lastSeenAt: true, confirmedAt: true, unsubscribedAt: true, lastDigestAt: true } });
+    return this.db.getRepository(Signup).find({ order: { createdAt: 'DESC' }, take: input.limit, select: { email: true, company: true, createdAt: true, lastSeenAt: true, confirmedAt: true, unsubscribedAt: true, lastDigestAt: true, regions: true, families: true } });
   }
 
   @Tool({
