@@ -7,10 +7,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { CronJob } from 'cron';
 import { DataSource, IsNull, MoreThan, Not } from 'typeorm';
 import { Company, Job, Signup } from '../entities/index.js';
-import { DEFAULT_HIDDEN_FAMILIES } from '../jobs/jobs.service.js';
 import { shownSql } from '../pipeline/location.js';
 import { jobPath } from '../site/seo.js';
-import { confirmEmail, confirmUrl, digestEmail, unsubscribeUrl, type DigestJob, type Email } from './digest.logic.js';
+import { confirmEmail, confirmUrl, digestEmail, preferencesUrl, unsubscribeUrl, type DigestJob } from './digest.logic.js';
+import { matchesFilters, type DigestFilters } from './filters.js';
 import { MailerService } from './mailer.service.js';
 
 const HOUR = 3_600_000;
@@ -25,9 +25,10 @@ export type ConfirmResult = 'sent' | 'already' | 'skipped';
 
 /**
  * Sign-up confirmation (double opt-in) and the daily email: at DIGEST_CRON
- * (12:05 UTC, just after the 12:00 collection) every confirmed, subscribed address gets the jobs created in
- * the last 24 hours. Imported backfills, hidden regions and folded duplicates
- * never appear, as on the site. Nothing is sent on a day with no new jobs.
+ * (12:05 UTC, just after the 12:00 collection) every confirmed, subscribed
+ * address gets the jobs created in the last 24 hours that match its filters
+ * (regions, families). Imported backfills, hidden regions and folded
+ * duplicates never appear, as on the site. No matching jobs, no email.
  */
 @Injectable()
 export class DigestService implements OnApplicationBootstrap {
@@ -81,7 +82,7 @@ export class DigestService implements OnApplicationBootstrap {
         { confirmSentAt: new Date(now), mailToken: token },
       );
       if (!claimed.affected) return 'sent';
-      await this.mailer.send(signup.email, confirmEmail(confirmUrl(token)));
+      await this.mailer.send(signup.email, confirmEmail(confirmUrl(token), { regions: signup.regions, families: signup.families }));
       return 'sent';
     } catch (err) {
       this.logger.error(`Confirmation email failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -98,6 +99,18 @@ export class DigestService implements OnApplicationBootstrap {
     return Boolean(res.affected);
   }
 
+  /** The filters behind a mail token, or null for an unknown token. */
+  async filtersFor(token: string): Promise<DigestFilters | null> {
+    const s = await this.db.getRepository(Signup).findOne({ where: { mailToken: token }, select: { id: true, regions: true, families: true } });
+    return s ? { regions: s.regions, families: s.families } : null;
+  }
+
+  /** The "Change filters" page. Already cleaned by the caller. */
+  async setFilters(token: string, filters: DigestFilters): Promise<boolean> {
+    const res = await this.db.getRepository(Signup).update({ mailToken: token }, { regions: filters.regions, families: filters.families });
+    return Boolean(res.affected);
+  }
+
   /** The unsubscribe link and the one-click List-Unsubscribe POST. */
   async unsubscribe(token: string): Promise<boolean> {
     const res = await this.db.getRepository(Signup).createQueryBuilder().update()
@@ -109,31 +122,30 @@ export class DigestService implements OnApplicationBootstrap {
 
   // ---- daily email ----
 
-  /** Open, shown jobs created (not imported) since `since`, newest first. */
-  async newJobs(since: Date): Promise<{ jobs: DigestJob[]; companies: number }> {
+  /** Open, shown jobs created (not imported) since `since`, newest first, every family (filters pick). */
+  async newJobs(since: Date): Promise<DigestJob[]> {
     const rows = await this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j.id', 'j.title', 'j.location', 'j.region', 'j.remote', 'j.companyId', 'c.name'])
+      .select(['j.id', 'j.title', 'j.location', 'j.region', 'j.remote', 'j.family', 'j.firstSeenAt', 'c.name'])
       .where(`j.removedAt IS NULL AND ${shownSql()}`)
-      .andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES })
       .andWhere(`EXISTS (SELECT 1 FROM job_events e WHERE e."jobId" = j.id AND e.type = 'created' AND e.at > :since)`, { since })
       .orderBy('j.firstSeenAt', 'DESC')
       .addOrderBy('j.id')
       .getRawAndEntities();
-    const jobs = rows.entities.map((j, i) => {
+    return rows.entities.map((j, i) => {
       const company = (rows.raw[i] as { c_name: string }).c_name;
-      return { title: j.title, company, location: j.location, region: j.region, remote: j.remote, path: jobPath({ id: j.id, title: j.title, company }) };
+      return { title: j.title, company, location: j.location, region: j.region, remote: j.remote, family: j.family, firstSeenAt: j.firstSeenAt, path: jobPath({ id: j.id, title: j.title, company }) };
     });
-    return { jobs, companies: new Set(rows.entities.map((j) => j.companyId)).size };
   }
 
-  /** The day's email as a function of the recipient's token, or null on a day with no new jobs. */
-  private async buildEmail(now: Date): Promise<{ count: number; render: (token: string) => Email } | null> {
-    const { jobs, companies } = await this.newJobs(new Date(now.getTime() - 24 * HOUR));
+  /** One subscriber's jobs and the email for them, or null when nothing matches. */
+  private emailFor(all: DigestJob[], s: Pick<Signup, 'mailToken' | 'regions' | 'families'>, now: Date) {
+    const filters = { regions: s.regions, families: s.families };
+    const jobs = all.filter((j) => matchesFilters(j, filters));
     if (!jobs.length) return null;
-    const maxJobs = this.config.getOrThrow<number>('DIGEST_MAX_JOBS');
-    return { count: jobs.length, render: (token) => digestEmail({ jobs, companies, maxJobs, now, unsubscribeUrl: unsubscribeUrl(token) }) };
+    const token = s.mailToken!;
+    return digestEmail({ jobs, filters, now, unsubscribeUrl: unsubscribeUrl(token), preferencesUrl: preferencesUrl(token) });
   }
 
   /** RFC 8058 one-click unsubscribe, which Gmail and Yahoo require of bulk senders. */
@@ -142,20 +154,21 @@ export class DigestService implements OnApplicationBootstrap {
   }
 
   /** The midday run. Returns how many emails went out. */
-  async sendDaily(now = new Date()): Promise<{ sent: number; failed: number; jobs: number }> {
-    if (!this.mailer.enabled) return { sent: 0, failed: 0, jobs: 0 };
+  async sendDaily(now = new Date()): Promise<{ sent: number; failed: number; nothingNew: number; jobs: number }> {
+    if (!this.mailer.enabled) return { sent: 0, failed: 0, nothingNew: 0, jobs: 0 };
     if (this.sending) {
       this.logger.warn('Daily email skipped: the previous run is still sending');
-      return { sent: 0, failed: 0, jobs: 0 };
+      return { sent: 0, failed: 0, nothingNew: 0, jobs: 0 };
     }
     this.sending = true;
     let sent = 0;
     let failed = 0;
+    let nothingNew = 0;
     try {
-      const day = await this.buildEmail(now);
-      if (!day) {
+      const all = await this.newJobs(new Date(now.getTime() - 24 * HOUR));
+      if (!all.length) {
         this.logger.log('Daily email: no new jobs in the last 24 hours, nothing sent');
-        return { sent, failed, jobs: 0 };
+        return { sent, failed, nothingNew, jobs: 0 };
       }
       const recipients = await this.db.getRepository(Signup).createQueryBuilder('s')
         .where('s.confirmedAt IS NOT NULL AND s.unsubscribedAt IS NULL AND s.mailToken IS NOT NULL')
@@ -163,8 +176,10 @@ export class DigestService implements OnApplicationBootstrap {
         .orderBy('s.createdAt')
         .getMany();
       for (const r of recipients) {
+        const email = this.emailFor(all, r, now);
+        if (!email) { nothingNew++; continue; }
         try {
-          await this.mailer.send(r.email, day.render(r.mailToken!), this.listHeaders(r.mailToken!));
+          await this.mailer.send(r.email, email, this.listHeaders(r.mailToken!));
           await this.db.getRepository(Signup).update({ id: r.id }, { lastDigestAt: now });
           sent++;
         } catch (err) {
@@ -173,11 +188,11 @@ export class DigestService implements OnApplicationBootstrap {
         }
         await sleep(SEND_GAP_MS);
       }
-      this.logger.log(`Daily email: ${day.count} new jobs, sent to ${sent}, failed ${failed}`);
-      return { sent, failed, jobs: day.count };
+      this.logger.log(`Daily email: ${all.length} new jobs, sent to ${sent}, nothing matching for ${nothingNew}, failed ${failed}`);
+      return { sent, failed, nothingNew, jobs: all.length };
     } catch (err) {
       this.logger.error(`Daily email crashed: ${err instanceof Error ? err.stack : String(err)}`);
-      return { sent, failed, jobs: 0 };
+      return { sent, failed, nothingNew, jobs: 0 };
     } finally {
       this.sending = false;
     }
@@ -185,16 +200,16 @@ export class DigestService implements OnApplicationBootstrap {
 
   /**
    * Today's email to one address, for checking it before real subscribers get
-   * it (admin MCP). Works for any address; the unsubscribe link is a dummy
-   * unless the address is a sign-up.
+   * it (admin MCP). Works for any address: a sign-up gets its own filters and
+   * links, anyone else the unfiltered email with dummy links.
    */
   async sendTest(to: string, now = new Date()): Promise<{ sent: boolean; reason?: string; subject?: string }> {
     if (!this.mailer.enabled) return { sent: false, reason: 'SMTP_URL is not set' };
     const signup = await this.db.getRepository(Signup).findOneBy({ email: to.trim().toLowerCase(), mailToken: Not(IsNull()) });
     const token = signup?.mailToken ?? 'test'.padEnd(32, '0');
-    const day = await this.buildEmail(now);
-    if (!day) return { sent: false, reason: 'No new jobs in the last 24 hours: the real run would send nothing' };
-    const email = day.render(token);
+    const all = await this.newJobs(new Date(now.getTime() - 24 * HOUR));
+    const email = this.emailFor(all, signup ?? { mailToken: token, regions: [], families: [] }, now);
+    if (!email) return { sent: false, reason: 'No matching new jobs in the last 24 hours: the real run would send nothing' };
     await this.mailer.send(to, { ...email, subject: `[Test] ${email.subject}` }, this.listHeaders(token));
     return { sent: true, subject: email.subject };
   }
