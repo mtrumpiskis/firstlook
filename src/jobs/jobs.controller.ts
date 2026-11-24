@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { DigestService } from '../digest/digest.service.js';
+import { cleanFilters } from '../digest/filters.js';
 import { SummariesService } from '../summaries/summaries.service.js';
 import { SIGNUP_LIMIT, SUMMARY_LIMIT } from '../throttle.js';
 import { z } from 'zod';
@@ -28,6 +29,9 @@ type JobsQueryDto = z.infer<typeof jobsQuerySchema>;
 const signupSchema = z.object({
   email: z.email().max(200),
   company: z.string().trim().max(120).default(''),
+  // Daily email filters; unknown values are dropped (cleanFilters). Empty = all.
+  regions: z.array(z.string().max(40)).max(60).default([]),
+  families: z.array(z.string().max(40)).max(30).default([]),
 });
 type SignupDto = z.infer<typeof signupSchema>;
 
@@ -115,7 +119,7 @@ export class JobsController {
   @Post('signups')
   @HttpCode(201)
   async signUp(@Body({ schema: signupSchema }) body: SignupDto) {
-    const token = await this.jobs.signUp(body.email, body.company);
+    const token = await this.jobs.signUp(body.email, body.company, cleanFilters(body));
     await this.digest.requestConfirmation(body.email);
     return { token, emailing: this.digest.enabled };
   }

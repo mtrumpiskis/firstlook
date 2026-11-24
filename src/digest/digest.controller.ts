@@ -1,10 +1,11 @@
-import { Controller, Get, HttpCode, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { emailLinkPage } from '../site/render.js';
+import { emailLinkPage, emailPreferencesPage } from '../site/render.js';
 import { EMAIL_LINK_LIMIT } from '../throttle.js';
 import { isMailToken } from './digest.logic.js';
 import { DigestService } from './digest.service.js';
+import { cleanFilters, FILTER_FAMILIES, FILTER_REGIONS } from './filters.js';
 
 function sendPage(res: Response, status: number, html: string) {
   res.status(status).type('html').set('cache-control', 'no-store').set('x-robots-tag', 'noindex').send(html);
@@ -53,5 +54,29 @@ export class DigestController {
     sendPage(res, ok ? 200 : 404, ok
       ? emailLinkPage({ path: '/email/unsubscribe', heading: "You're unsubscribed", text: 'No more daily emails will be sent to this address. The jobs stay on the site, updated every hour.' })
       : emailLinkPage({ path: '/email/unsubscribe', ...BAD_LINK }));
+  }
+
+  /** "Change filters" in every daily email: the subscriber's countries and areas. */
+  @Throttle(EMAIL_LINK_LIMIT)
+  @Get('preferences')
+  async preferencesPage(@Query('t') token: unknown, @Res() res: Response) {
+    const chosen = isMailToken(token) ? await this.digest.filtersFor(token) : null;
+    if (!isMailToken(token) || !chosen) return sendPage(res, 404, emailLinkPage({ path: '/email/preferences', ...BAD_LINK }));
+    sendPage(res, 200, this.preferences(token, chosen, false));
+  }
+
+  @Throttle(EMAIL_LINK_LIMIT)
+  @Post('preferences')
+  @HttpCode(200)
+  async savePreferences(@Query('t') token: unknown, @Body() body: unknown, @Res() res: Response) {
+    const form = (body && typeof body === 'object' ? body : {}) as { regions?: unknown; families?: unknown };
+    const filters = cleanFilters(form);
+    const ok = isMailToken(token) && (await this.digest.setFilters(token, filters));
+    if (!ok) return sendPage(res, 404, emailLinkPage({ path: '/email/preferences', ...BAD_LINK }));
+    sendPage(res, 200, this.preferences(token, filters, true));
+  }
+
+  private preferences(token: string, chosen: { regions: string[]; families: string[] }, saved: boolean) {
+    return emailPreferencesPage({ action: `/email/preferences?t=${encodeURIComponent(token)}`, regions: FILTER_REGIONS, families: FILTER_FAMILIES, chosen, saved });
   }
 }

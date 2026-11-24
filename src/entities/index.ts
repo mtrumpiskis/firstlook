@@ -139,6 +139,9 @@ export class Signup {
   @Column({ type: 'timestamptz', nullable: true }) confirmedAt: Date | null;
   @Column({ type: 'timestamptz', nullable: true }) confirmSentAt: Date | null;
   @Column({ type: 'timestamptz', nullable: true }) unsubscribedAt: Date | null;
+  /** Daily email filters: regions (countries, Remote) and role families. Empty = all. */
+  @Column({ type: 'text', array: true, default: () => "'{}'" }) regions: string[];
+  @Column({ type: 'text', array: true, default: () => "'{}'" }) families: string[];
   /** The last daily email sent to this address (guards against sending twice). */
   @Column({ type: 'timestamptz', nullable: true }) lastDigestAt: Date | null;
 }

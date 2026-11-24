@@ -425,3 +425,25 @@ export function emailLinkPage(input: { path: string; heading: string; text: stri
     `<div class="prose-wrap">${form}</div>`,
   );
 }
+
+/** The "Change filters" page linked from every daily email. Never indexed. */
+export function emailPreferencesPage(input: { action: string; regions: string[]; families: string[]; chosen: { regions: string[]; families: string[] }; saved: boolean }): string {
+  const group = (legend: string, hint: string, name: string, values: string[], chosen: string[]) => `<fieldset class="pref-group">
+<legend>${e(legend)}</legend>
+<p class="pref-hint">${e(hint)}</p>
+<div class="group-options">${values.map((v) => `<label class="pill pref-pill"><input type="checkbox" name="${name}" value="${e(v)}"${chosen.includes(v) ? ' checked' : ''}>${e(v)}</label>`).join('')}</div>
+</fieldset>`;
+  const body = `<form class="prose-wrap pref-form" method="post" action="${e(input.action)}">
+${input.saved ? '<p class="pref-saved" role="status">Saved. Your next daily email follows these filters.</p>' : ''}
+${group('Countries', 'Leave all unticked for every country in Europe.', 'regions', input.regions, input.chosen.regions)}
+${group('Areas', 'Leave all unticked for every area.', 'families', input.families, input.chosen.families)}
+<p><button type="submit" class="btn btn-orange btn-big">Save filters</button></p>
+</form>`;
+  return layout(
+    { title: 'Daily email filters · firstlook', description: 'Choose the countries and areas in your daily email.', path: '/email/preferences', noindex: true },
+    [{ label: 'Home', href: '/' }, { label: 'Email filters' }],
+    'Your daily email filters',
+    'Pick the countries and areas you want. The email only lists jobs that match.',
+    body,
+  );
+}
