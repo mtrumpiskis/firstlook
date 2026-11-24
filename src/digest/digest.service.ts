@@ -25,7 +25,7 @@ export type ConfirmResult = 'sent' | 'already' | 'skipped';
 
 /**
  * Sign-up confirmation (double opt-in) and the daily email: at DIGEST_CRON
- * (07:30 Malta) every confirmed, subscribed address gets the jobs created in
+ * (12:05 UTC, just after the 12:00 collection) every confirmed, subscribed address gets the jobs created in
  * the last 24 hours. Imported backfills, hidden regions and folded duplicates
  * never appear, as on the site. Nothing is sent on a day with no new jobs.
  */
@@ -43,10 +43,10 @@ export class DigestService implements OnApplicationBootstrap {
 
   onApplicationBootstrap() {
     const cron = this.config.getOrThrow<string>('DIGEST_CRON');
-    const job = CronJob.from({ cronTime: cron, timeZone: 'Europe/Malta', onTick: () => void this.sendDaily() });
+    const job = CronJob.from({ cronTime: cron, timeZone: 'UTC', onTick: () => void this.sendDaily() });
     this.registry.addCronJob('digest', job);
     job.start();
-    this.logger.log(`Daily email scheduled: "${cron}" (Europe/Malta)${this.mailer.enabled ? '' : ', but SMTP_URL is not set'}`);
+    this.logger.log(`Daily email scheduled: "${cron}" (UTC)${this.mailer.enabled ? '' : ', but SMTP_URL is not set'}`);
   }
 
   get enabled(): boolean {
@@ -141,7 +141,7 @@ export class DigestService implements OnApplicationBootstrap {
     return { 'List-Unsubscribe': `<${unsubscribeUrl(token)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
   }
 
-  /** The 07:30 run. Returns how many emails went out. */
+  /** The midday run. Returns how many emails went out. */
   async sendDaily(now = new Date()): Promise<{ sent: number; failed: number; jobs: number }> {
     if (!this.mailer.enabled) return { sent: 0, failed: 0, jobs: 0 };
     if (this.sending) {

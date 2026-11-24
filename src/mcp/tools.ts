@@ -86,7 +86,7 @@ export class AdminTools {
 
   @Tool({
     name: 'admin_send_test_digest',
-    description: "Sends today's daily email (the jobs created in the last 24 hours) to one address, subject prefixed [Test], so it can be checked before subscribers get it at 07:30. Sends nothing to anyone else. Returns sent=false with a reason when email is not configured or there are no new jobs.",
+    description: "Sends today's daily email (the jobs created in the last 24 hours) to one address, subject prefixed [Test], so it can be checked before subscribers get it at 12:00 UTC. Sends nothing to anyone else. Returns sent=false with a reason when email is not configured or there are no new jobs.",
     inputSchema: z.object({ email: z.email().max(200) }),
   })
   async sendTestDigest(input: { email: string }, ctx: McpContext) {
