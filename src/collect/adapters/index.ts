@@ -494,6 +494,38 @@ export function parseFactorial(body: string): RawJob[] {
   return jobs;
 }
 
+/**
+ * Prime Entertainment publishes its openings as server-rendered article cards
+ * on its own careers site. The page only shows relative posting labels, so
+ * keep postedAt unknown rather than deriving a timestamp from them.
+ */
+export function parsePrimeEntertainment(body: string): RawJob[] {
+  const jobs: RawJob[] = [];
+  for (const article of body.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)) {
+    const card = article[1];
+    const link = /<a\b[^>]*href="(\/jobs\/[^"?#]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(card);
+    if (!link) continue;
+    const slug = link[1].split('/').pop() ?? '';
+    const title = decodeHtml(clean(link[2]));
+    const locationMatch = /<dt[^>]*>\s*Location\s*<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/i.exec(card);
+    const location = place(decodeHtml(clean(locationMatch?.[1] ?? '')));
+    const department = decodeHtml(clean(/<span class="rounded-full[^>]*>([\s\S]*?)<\/span>/i.exec(card)?.[1] ?? ''));
+    const workTypeMatch = /<dt[^>]*>\s*Work type\s*<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/i.exec(card);
+    const workType = decodeHtml(clean(workTypeMatch?.[1] ?? ''));
+    if (!slug || !title || !location) continue;
+    jobs.push({
+      externalId: slug,
+      title,
+      location,
+      remote: /remote/i.test(workType),
+      department,
+      url: `https://primeentgroup.com${link[1]}`,
+      postedAt: null,
+    });
+  }
+  return jobs;
+}
+
 export function factorialHost(key: string): string {
   if (!/^[a-z0-9-]+$/i.test(key)) throw new Error(`Bad Factorial key "${key}": expected the careers subdomain`);
   return `${key.toLowerCase()}.factorial.com`;
@@ -571,6 +603,7 @@ export const ADAPTERS: Record<string, Adapter> = {
   rippling: single('rippling', (k) => `https://ats.rippling.com/api/v2/board/${enc(k)}/jobs?page=0&pageSize=1000`, parseRippling),
   talentadore: single('talentadore', (k) => `https://ats.talentadore.com/positions/${enc(k)}/json?v=2`, parseTalentadore),
   factorial: single('factorial', (k) => `https://${factorialHost(k)}/`, parseFactorial),
+  prime_entertainment: single('prime_entertainment', () => 'https://primeentgroup.com/jobs', parsePrimeEntertainment),
   pinpoint: single('pinpoint', (k) => `https://${enc(k)}.pinpointhq.com/postings.json`, parsePinpoint),
   // Undocumented endpoint, rate-limited by Cloudflare: expect failures.
   workable: { ...single('workable', (k) => `https://apply.workable.com/api/v1/widget/accounts/${enc(k)}`, parseWorkable), proxied: true },

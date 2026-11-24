@@ -4,6 +4,7 @@ import {
   parseRippling,
   parseTalentadore,
   parseFactorial,
+  parsePrimeEntertainment,
   parseSuccessFactors,
   successFactorsTotal,
   parseAshby,
@@ -411,5 +412,25 @@ describe('parseFactorial', () => {
   });
   it('refuses a key that is not a subdomain', async () => {
     await expect(ADAPTERS.factorial.fetch('kwiff.evil.com/x', async () => '')).rejects.toThrow('Bad Factorial key');
+  });
+});
+
+describe('parsePrimeEntertainment', () => {
+  // Trimmed from primeentgroup.com/jobs.
+  const body = `<main>
+<article class="group relative"><div><span class="rounded-full px-3 py-1 text-xs bg-coral/15 text-coral">CRM</span><span class="rounded-full bg-mint/20 px-3 py-1 text-xs text-mint">New</span></div>
+<h3><a class="after:absolute" href="/jobs/crm">CRM Coordinator - 6 months contract</a></h3>
+<dl><div><dt class="sr-only">Location</dt><dd>North Macedonia</dd></div><div><dt class="sr-only">Work type</dt><dd>Hybrid</dd></div><div><dt class="sr-only">Posted</dt><dd>Posted today</dd></div></dl>
+<a aria-hidden="true" href="/jobs/crm">View role</a></article>
+<article class="group relative"><div><span class="rounded-full px-3 py-1 text-xs">Customer Support</span></div>
+<h3><a href="/jobs/support-agent">Support Agent &amp; Chat</a></h3>
+<dl><div><dt class="sr-only">Location</dt><dd>Malta</dd></div><div><dt class="sr-only">Work type</dt><dd>Remote</dd></div></dl></article>
+</main>`;
+
+  it('reads each card, keeping postedAt unknown', () => {
+    const jobs = parsePrimeEntertainment(body);
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]).toMatchObject({ externalId: 'crm', title: 'CRM Coordinator - 6 months contract', location: 'North Macedonia', remote: false, department: 'CRM', url: 'https://primeentgroup.com/jobs/crm', postedAt: null });
+    expect(jobs[1]).toMatchObject({ externalId: 'support-agent', title: 'Support Agent & Chat', location: 'Malta', remote: true });
   });
 });
