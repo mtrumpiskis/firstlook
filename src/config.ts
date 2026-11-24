@@ -48,6 +48,17 @@ export const configSchema = z.object({
   // Summaries made ahead of any visit after each hourly run, for the job pages
   // (~$0.001 each). 0 turns the backfill off.
   SUMMARY_BACKFILL_PER_RUN: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(5_000).default(150)),
+  // Outgoing email (sign-up confirmations and the daily email), any SMTP
+  // provider: smtps://user:pass@host:465 or smtp://user:pass@host:587 (STARTTLS).
+  // Unset: nothing is sent, sign-ups are stored as before.
+  SMTP_URL: z.preprocess(blankAsUnset, z.string().regex(/^smtps?:\/\//).optional()),
+  MAIL_FROM: z.preprocess(blankAsUnset, z.string().default('firstlook <jobs@firstlookroles.com>')),
+  // When the daily email goes out (Europe/Malta). The hourly collection runs at :00.
+  DIGEST_CRON: z.preprocess(blankAsUnset, z.string().default('30 7 * * *')),
+  // Jobs listed in one email; the rest are a link to the site.
+  DIGEST_MAX_JOBS: z.preprocess(blankAsUnset, z.coerce.number().int().min(1).max(500).default(60)),
+  // Confirmation emails per hour across all sign-ups (each one goes to an address nobody has verified yet).
+  CONFIRM_MAX_PER_HOUR: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(1_000).default(30)),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

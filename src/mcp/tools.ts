@@ -10,6 +10,7 @@ import { FAMILIES, LEVELS } from '../pipeline/classify.js';
 import { STALE_AFTER_DAYS } from '../pipeline/location.js';
 import { PipelineService } from '../pipeline/pipeline.service.js';
 import { JobsService, sha256 } from '../jobs/jobs.service.js';
+import { DigestService } from '../digest/digest.service.js';
 import { VisitsService } from '../visits/visits.service.js';
 import { WatchlistService } from '../watchlist/watchlist.service.js';
 import { requireAdmin, requireCaller } from './mcp-auth.js';
@@ -80,7 +81,18 @@ export class AdminTools {
     private readonly pipeline: PipelineService,
     private readonly watchlist: WatchlistService,
     private readonly visits: VisitsService,
+    private readonly digest: DigestService,
   ) {}
+
+  @Tool({
+    name: 'admin_send_test_digest',
+    description: "Sends today's daily email (the jobs created in the last 24 hours) to one address, subject prefixed [Test], so it can be checked before subscribers get it at 07:30. Sends nothing to anyone else. Returns sent=false with a reason when email is not configured or there are no new jobs.",
+    inputSchema: z.object({ email: z.email().max(200) }),
+  })
+  async sendTestDigest(input: { email: string }, ctx: McpContext) {
+    requireAdmin(ctx);
+    return this.digest.sendTest(input.email);
+  }
 
   @Tool({
     name: 'admin_source_health',
@@ -181,13 +193,13 @@ export class AdminTools {
 
   @Tool({
     name: 'admin_list_signups',
-    description: 'People who signed up on the website, newest first.',
+    description: 'People who signed up on the website, newest first. Only those with confirmedAt set and no unsubscribedAt get the daily email.',
     inputSchema: z.object({ limit: z.number().int().min(1).max(500).default(100) }),
     annotations: { readOnlyHint: true },
   })
   async listSignups(input: { limit: number }, ctx: McpContext) {
     requireAdmin(ctx);
-    return this.db.getRepository(Signup).find({ order: { createdAt: 'DESC' }, take: input.limit, select: { email: true, company: true, createdAt: true, lastSeenAt: true } });
+    return this.db.getRepository(Signup).find({ order: { createdAt: 'DESC' }, take: input.limit, select: { email: true, company: true, createdAt: true, lastSeenAt: true, confirmedAt: true, unsubscribedAt: true, lastDigestAt: true } });
   }
 
   @Tool({

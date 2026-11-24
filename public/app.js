@@ -441,8 +441,18 @@ $('signup-form').addEventListener('submit', async (e) => {
   try {
     const res = await fetch('/api/signups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid email address.' : 'Something went wrong. Please try again.');
-    saveToken((await res.json()).token);
-    closeDialog($('signup'));
+    const data = await res.json();
+    saveToken(data.token);
+    if (data.emailing) {
+      // Double opt-in: nothing is sent until the link in that email is clicked.
+      const done = $('signup-done');
+      done.textContent = `Almost done: we sent a confirmation link to ${body.email}. Click it to start getting the daily email (check spam if it isn't there in a minute).`;
+      done.hidden = false;
+      $('signup-intro').hidden = true;
+      $('su-email').closest('form').querySelectorAll('label, input, button[type=submit], .fine').forEach((el) => { el.hidden = true; });
+    } else {
+      closeDialog($('signup'));
+    }
     await refresh();
   } catch (error) {
     err.textContent = error.message;
