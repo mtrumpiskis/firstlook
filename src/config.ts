@@ -56,7 +56,8 @@ export const configSchema = z.object({
   // When the daily email goes out, in UTC (the copy says "12:00 UTC"). The hourly collection runs at :00.
   DIGEST_CRON: z.preprocess(blankAsUnset, z.string().default('5 12 * * *')),
   // Confirmation emails per hour across all sign-ups (each one goes to an address nobody has verified yet).
-  CONFIRM_MAX_PER_HOUR: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(1_000).default(30)),
+  // Over the cap, sign-ups wait and are retried every 10 minutes for 48 hours.
+  CONFIRM_MAX_PER_HOUR: z.preprocess(blankAsUnset, z.coerce.number().int().min(0).max(1_000).default(300)),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

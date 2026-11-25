@@ -20,6 +20,10 @@ const CONFIRM_RESEND_AFTER = 10 * 60_000;
 const DIGEST_MIN_GAP = 20 * HOUR;
 /** Pause between two sends: providers cap requests per second. */
 const SEND_GAP_MS = 600;
+/** How often sign-ups that got no confirmation (hourly cap, failed send) are retried. */
+const CONFIRM_RETRY_CRON = '*/10 * * * *';
+/** Sign-ups older than this never get a late confirmation: they would not remember signing up. */
+const CONFIRM_RETRY_MAX_AGE = 48 * HOUR;
 
 export type ConfirmResult = 'sent' | 'already' | 'skipped';
 
@@ -48,6 +52,9 @@ export class DigestService implements OnApplicationBootstrap {
     this.registry.addCronJob('digest', job);
     job.start();
     this.logger.log(`Daily email scheduled: "${cron}" (UTC)${this.mailer.enabled ? '' : ', but SMTP_URL is not set'}`);
+    const retry = CronJob.from({ cronTime: CONFIRM_RETRY_CRON, timeZone: 'UTC', onTick: () => void this.retryConfirmations() });
+    this.registry.addCronJob('confirm-retry', retry);
+    retry.start();
   }
 
   get enabled(): boolean {
@@ -58,8 +65,9 @@ export class DigestService implements OnApplicationBootstrap {
 
   /**
    * After a sign-up: emails the confirmation link unless the address is
-   * already confirmed, got one in the last few minutes, or the hourly cap is
-   * reached. Never throws: the sign-up itself already succeeded.
+   * already confirmed or got one in the last few minutes. Over the hourly cap
+   * or on a failed send, `retryConfirmations` sends it later. Never throws:
+   * the sign-up itself already succeeded.
    */
   async requestConfirmation(email: string): Promise<ConfirmResult> {
     if (!this.mailer.enabled) return 'skipped';
@@ -68,26 +76,75 @@ export class DigestService implements OnApplicationBootstrap {
       const signup = await repo.findOneBy({ email: email.trim().toLowerCase() });
       if (!signup) return 'skipped';
       if (signup.confirmedAt && !signup.unsubscribedAt) return 'already';
-      const now = Date.now();
-      if (signup.confirmSentAt && now - signup.confirmSentAt.getTime() < CONFIRM_RESEND_AFTER) return 'sent';
-      const lastHour = await repo.countBy({ confirmSentAt: MoreThan(new Date(now - HOUR)) });
-      if (lastHour >= this.config.getOrThrow<number>('CONFIRM_MAX_PER_HOUR')) {
-        this.logger.warn('Confirmation cap reached this hour: sign-up stored, no email sent');
-        return 'skipped';
-      }
-      const token = signup.mailToken ?? randomBytes(24).toString('base64url');
-      // Claim the send first, so two quick sign-ups cannot both send.
-      const claimed = await repo.update(
-        { id: signup.id, confirmSentAt: signup.confirmSentAt ?? IsNull() },
-        { confirmSentAt: new Date(now), mailToken: token },
-      );
-      if (!claimed.affected) return 'sent';
-      await this.mailer.send(signup.email, confirmEmail(confirmUrl(token), { regions: signup.regions, families: signup.families }));
-      return 'sent';
+      if (signup.confirmSentAt && Date.now() - signup.confirmSentAt.getTime() < CONFIRM_RESEND_AFTER) return 'sent';
+      return await this.sendConfirmation(signup);
     } catch (err) {
       this.logger.error(`Confirmation email failed: ${err instanceof Error ? err.message : String(err)}`);
       return 'skipped';
     }
+  }
+
+  /**
+   * Emails one sign-up its confirmation link, within the hourly cap. The send
+   * is claimed first (two quick sign-ups cannot both send) and released when
+   * it fails, so `retryConfirmations` picks it up again.
+   */
+  private async sendConfirmation(signup: Signup): Promise<ConfirmResult> {
+    const repo = this.db.getRepository(Signup);
+    const now = Date.now();
+    const lastHour = await repo.countBy({ confirmSentAt: MoreThan(new Date(now - HOUR)) });
+    if (lastHour >= this.config.getOrThrow<number>('CONFIRM_MAX_PER_HOUR')) {
+      this.logger.warn('Confirmation cap reached this hour: sign-up stored, retried within 10 minutes');
+      return 'skipped';
+    }
+    const token = signup.mailToken ?? randomBytes(24).toString('base64url');
+    const previous = signup.confirmSentAt;
+    const claimed = await repo.update(
+      { id: signup.id, confirmSentAt: previous ?? IsNull() },
+      { confirmSentAt: new Date(now), mailToken: token },
+    );
+    if (!claimed.affected) return 'sent';
+    try {
+      await this.mailer.send(signup.email, confirmEmail(confirmUrl(token), { regions: signup.regions, families: signup.families }));
+    } catch (err) {
+      await repo.update({ id: signup.id }, { confirmSentAt: previous });
+      throw err;
+    }
+    return 'sent';
+  }
+
+  /**
+   * Every 10 minutes: sign-ups from the last 48 hours that never got a
+   * confirmation (the hourly cap was reached, or the send failed), oldest
+   * first, as far as the cap allows. Returns how many went out.
+   */
+  async retryConfirmations(now = new Date()): Promise<number> {
+    if (!this.mailer.enabled) return 0;
+    let sent = 0;
+    try {
+      const pending = await this.db.getRepository(Signup).createQueryBuilder('s')
+        .where('s.confirmSentAt IS NULL AND s.confirmedAt IS NULL AND s.unsubscribedAt IS NULL')
+        .andWhere('s.createdAt > :since', { since: new Date(now.getTime() - CONFIRM_RETRY_MAX_AGE) })
+        .orderBy('s.createdAt')
+        .limit(this.config.getOrThrow<number>('CONFIRM_MAX_PER_HOUR'))
+        .getMany();
+      for (const signup of pending) {
+        try {
+          const result = await this.sendConfirmation(signup);
+          if (result === 'skipped') break; // cap reached: the next tick continues
+          sent++;
+        } catch (err) {
+          // Provider trouble: stop here rather than hammer it; the next tick tries again.
+          this.logger.error(`Confirmation retry failed: ${err instanceof Error ? err.message : String(err)}`);
+          break;
+        }
+        await sleep(SEND_GAP_MS);
+      }
+      if (pending.length) this.logger.log(`Confirmation retry: ${sent} of ${pending.length} waiting sign-ups emailed`);
+    } catch (err) {
+      this.logger.error(`Confirmation retry crashed: ${err instanceof Error ? err.stack : String(err)}`);
+    }
+    return sent;
   }
 
   /** The confirmation link: subscribes the address (again, after an unsubscribe). */
