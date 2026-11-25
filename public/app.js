@@ -484,7 +484,7 @@ $('signup-form').addEventListener('submit', async (e) => {
     if (data.emailing) {
       // Double opt-in: nothing is sent until the link in that email is clicked.
       const done = $('signup-done');
-      done.textContent = `Almost done: we sent a confirmation link to ${body.email}. Click it to start getting the daily email (check spam if it isn't there in a minute).`;
+      done.textContent = `Almost done: we sent a confirmation link to ${body.email}. Click it to start getting the daily email (it can take a few minutes; check spam if it isn't there).`;
       done.hidden = false;
       $('signup-intro').hidden = true;
       $('su-email').closest('form').querySelectorAll('label[for=su-email], #su-email, #signup-prefs, button[type=submit], .fine').forEach((el) => { el.hidden = true; });
