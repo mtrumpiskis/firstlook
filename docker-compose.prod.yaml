@@ -9,6 +9,16 @@ x-logging: &default-logging
     max-size: '10m'
     max-file: '3'
 
+# Public resolvers for containers that reach the internet. Docker otherwise
+# copies the Pi's DHCP resolver at container start; when the LAN changed it
+# (Nov 2026: 192.168.0.254 -> .1) every outside lookup hung for 16s, collection
+# fell to 13/157 sources, and the hung lookups filled Node's resolver threads so
+# even `postgres` could not resolve within the 5s connect timeout: visitors got
+# "Could not load jobs". Service names still resolve through Docker's own DNS.
+x-dns: &public-dns
+  - 1.1.1.1
+  - 9.9.9.9
+
 services:
   app:
     build:
@@ -20,6 +30,7 @@ services:
       # Published on the Pi's loopback only; the tunnel (or a local reverse
       # proxy) is the way in from outside.
       - '127.0.0.1:${PORT:-3000}:3000'
+    dns: *public-dns
     env_file:
       - .env
     environment:
@@ -151,6 +162,7 @@ services:
       net.ipv4.conf.all.src_valid_mark: 1
     environment:
       WARP_SLEEP: '2'
+    dns: *public-dns
     volumes:
       - warp_data:/var/lib/cloudflare-warp
     healthcheck:
@@ -178,6 +190,7 @@ services:
     command: ['tunnel', '--no-autoupdate', 'run']
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    dns: *public-dns
     depends_on:
       app:
         condition: service_healthy
