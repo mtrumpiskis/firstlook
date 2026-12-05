@@ -9,6 +9,12 @@ const STATUSES = ['New', 'Changed', 'Reposted'];
 const HUBS = ['Malta', 'Cyprus', 'Gibraltar', 'Isle of Man', 'Remote'];
 const SINCE = [['today', 'Today'], ['7d', 'Last 7 days'], ['any', 'Any time']];
 const AGES = [['recent', 'Under 90 days'], ['old', '90+ days old'], ['any', 'Any age']];
+// Work and job type: API value, then label. Full-time is the usual case and not
+// a filter (most feeds never say it, so it would hide most full-time jobs).
+const WORKPLACES = [['onsite', 'On-site'], ['hybrid', 'Hybrid'], ['remote', 'Remote']];
+const EMPLOYMENTS = [['contract', 'Contract / freelance'], ['part-time', 'Part-time'], ['internship', 'Internship']];
+const WORKPLACE_TEXT = Object.fromEntries(WORKPLACES);
+const EMPLOYMENT_TEXT = { 'full-time': 'Full-time', ...Object.fromEntries(EMPLOYMENTS) };
 
 const state = {
   q: '',
@@ -17,6 +23,8 @@ const state = {
   levels: new Set(),
   regions: new Set(),
   languages: new Set(),
+  workplaces: new Set(),
+  employments: new Set(),
   statuses: new Set(),
   since: 'any',
   age: 'any',
@@ -106,9 +114,13 @@ function setFamily(name) {
 function renderFilterGroups() {
   const names = (state.summary?.regions ?? []).map((r) => r.name).filter((r) => r !== 'Other');
   const regions = [...HUBS.filter((h) => names.includes(h)), ...names.filter((n) => !HUBS.includes(n))];
+  // Only the work and job types some open job has; jobs no source describes never match.
+  const known = (list, counts) => list.filter(([v]) => (counts ?? []).some((c) => c.name === v && c.count > 0));
   const groups = [
     ['Level', LEVELS, state.levels],
     ['Location', regions, state.regions],
+    ['Work type', known(WORKPLACES, state.summary?.workplaces), state.workplaces],
+    ['Job type', known(EMPLOYMENTS, state.summary?.employments), state.employments],
     // Spoken languages the job asks for (title or description); English is left out.
     ['Language', (state.summary?.languages ?? []).map((l) => l.name), state.languages],
     ['Status', STATUSES, state.statuses],
@@ -118,8 +130,9 @@ function renderFilterGroups() {
   for (const [label, values, set] of groups) {
     if (!values.length) continue;
     const options = el('div', { className: 'group-options' });
-    for (const v of values) {
-      options.append(pill(v, set.has(v), () => { set.has(v) ? set.delete(v) : set.add(v); refresh(); renderFilterGroups(); }));
+    for (const item of values) {
+      const [v, text] = Array.isArray(item) ? item : [item, item];
+      options.append(pill(text, set.has(v), () => { set.has(v) ? set.delete(v) : set.add(v); refresh(); renderFilterGroups(); }));
     }
     box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: label }), options));
   }
@@ -134,7 +147,7 @@ function renderFilterGroups() {
     age.append(pill(label, state.age === value, () => { state.age = value; refresh(); renderFilterGroups(); }));
   }
   box.append(el('div', { className: 'group' }, el('div', { className: 'group-label', textContent: 'Role age' }), age));
-  const active = state.levels.size + state.regions.size + state.languages.size + state.statuses.size + (state.since !== 'any' ? 1 : 0) + (state.age !== 'any' ? 1 : 0);
+  const active = state.levels.size + state.regions.size + state.workplaces.size + state.employments.size + state.languages.size + state.statuses.size + (state.since !== 'any' ? 1 : 0) + (state.age !== 'any' ? 1 : 0);
   document.querySelectorAll('[data-filter-count]').forEach((n) => { n.textContent = active ? String(active) : ''; });
 }
 
@@ -148,6 +161,8 @@ function query(offset) {
   if (state.levels.size) p.set('levels', [...state.levels].join(','));
   if (state.regions.size) p.set('regions', [...state.regions].join(','));
   if (state.languages.size) p.set('languages', [...state.languages].join(','));
+  if (state.workplaces.size) p.set('workplaces', [...state.workplaces].join(','));
+  if (state.employments.size) p.set('employments', [...state.employments].join(','));
   if (state.statuses.size) p.set('statuses', [...state.statuses].join(','));
   if (state.since !== 'any') p.set('since', state.since);
   if (state.age !== 'any') p.set('age', state.age);
@@ -257,6 +272,17 @@ function ageFlag(job) {
   });
 }
 
+// Same as workTags in src/pipeline/worktype.ts: on-site and full-time add nothing.
+function workTags(job) {
+  const tags = [];
+  if (job.workplace === 'hybrid') tags.push('Hybrid');
+  else if ((job.workplace === 'remote' || job.remote) && !/remote/i.test(job.location)) tags.push('Remote');
+  if (job.employment === 'contract') tags.push('Contract');
+  else if (job.employment === 'part-time') tags.push('Part-time');
+  else if (job.employment === 'internship') tags.push('Internship');
+  return tags;
+}
+
 function card(job) {
   const a = el('a', { className: 'card', href: job.path });
   // Plain click opens the detail modal; cmd/ctrl/middle click opens the job's own page.
@@ -271,7 +297,7 @@ function card(job) {
   if (job.linkedin === 'not_yet') top.append(el('span', { className: 'tag tag-unseen', textContent: 'Not on LinkedIn' }));
   else if (job.linkedin === 'seen') top.append(el('span', { className: 'tag tag-li', textContent: `LinkedIn +${job.linkedinLagDays}d` }));
   else if (job.status !== 'Open') top.append(el('span', { className: `tag tag-${job.status.toLowerCase()}`, textContent: job.status }));
-  const where = [job.location || job.region, job.remote && !/remote/i.test(job.location) ? 'Remote' : '', job.level, job.family !== 'Other' ? job.family : ''].filter(Boolean).join(' · ');
+  const where = [job.location || job.region, ...workTags(job), job.level, job.family !== 'Other' ? job.family : ''].filter(Boolean).join(' · ');
   a.append(
     top,
     el('div', {}, el('h3', { textContent: job.title }), el('div', { className: 'company', textContent: job.company })),
@@ -314,8 +340,9 @@ function renderJob(job) {
   const imported = (job.history ?? []).some((h) => h.type === 'imported');
   const facts = [
     ['Location', job.location || job.region],
-    // "No" would contradict hybrid jobs: only say it when it is remote.
-    ['Remote', job.remote || /remote/i.test(job.location) ? 'Yes' : ''],
+    // Left out when no source says (never a guessed "On-site").
+    ['Work type', WORKPLACE_TEXT[job.workplace] ?? (job.remote || /remote/i.test(job.location) ? 'Remote' : '')],
+    ['Job type', EMPLOYMENT_TEXT[job.employment] ?? ''],
     ['Level', job.level],
     ['Area', job.family !== 'Other' ? job.family : ''],
     ['Department', job.department],
@@ -367,7 +394,7 @@ function renderSummary(result) {
     return;
   }
   const s = result.summary;
-  const chips = [s.salary, s.workArrangement, ...(s.languages ?? []).map((l) => `Speaks ${l}`)].filter(Boolean);
+  const chips = [s.salary, s.workArrangement, s.employmentType, ...(s.languages ?? []).map((l) => `Speaks ${l}`)].filter(Boolean);
   body.replaceChildren(...[
     el('p', { className: 'summary-overview', textContent: s.overview }),
     chips.length ? el('div', { className: 'summary-chips' }, ...chips.map((c) => el('span', { textContent: c }))) : null,
@@ -430,7 +457,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('clear-filters').addEventListener('click', () => {
-  state.levels.clear(); state.regions.clear(); state.languages.clear(); state.statuses.clear(); state.since = 'any'; state.age = 'any';
+  state.levels.clear(); state.regions.clear(); state.workplaces.clear(); state.employments.clear(); state.languages.clear(); state.statuses.clear(); state.since = 'any'; state.age = 'any';
   state.family = 'All'; state.unseen = false;
   renderFilterGroups(); refresh();
 });

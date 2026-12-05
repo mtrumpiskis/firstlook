@@ -6,6 +6,10 @@ export interface RawJob {
   /** Free-text location as published, e.g. "Sliema, Malta". */
   location: string;
   remote: boolean;
+  /** The hiring system's own work-arrangement field as published ("Hybrid", "ON_SITE"), if it has one. */
+  workplace?: string;
+  /** The hiring system's own employment-type field as published ("Fixed-term contract", "Temp"), if it has one. */
+  employment?: string;
   department: string;
   url: string;
   postedAt: Date | null;

@@ -31,6 +31,8 @@ export class AgencyTools {
       family: z.enum(FAMILIES).optional().describe('Role family'),
       regions: z.array(z.string()).max(20).optional().describe('Regions such as Malta, Cyprus, Gibraltar, Isle of Man, Remote'),
       levels: z.array(z.enum(LEVELS)).optional(),
+      workplaces: z.array(z.enum(['onsite', 'hybrid', 'remote'])).optional().describe('Work arrangement. Jobs whose arrangement no source states never match'),
+      employments: z.array(z.enum(['full-time', 'part-time', 'contract', 'internship'])).optional().describe('Job type; contract covers fixed-term, temporary, freelance and B2B. Jobs whose type no source states never match'),
       since: z.enum(['today', '7d']).optional().describe('Only jobs first seen today (Malta time) or in the last 7 days'),
       age: z.enum(['recent', 'old']).optional().describe('recent: role first posted under 90 days ago; old: 90 days or more (often evergreen postings)'),
       limit: z.number().int().min(1).max(100).default(25),
@@ -38,7 +40,7 @@ export class AgencyTools {
     }),
     annotations: { readOnlyHint: true },
   })
-  async searchJobs(input: { q?: string; family?: string; regions?: string[]; levels?: string[]; since?: 'today' | '7d'; age?: 'recent' | 'old'; limit: number; offset: number }, ctx: McpContext) {
+  async searchJobs(input: { q?: string; family?: string; regions?: string[]; levels?: string[]; workplaces?: string[]; employments?: string[]; since?: 'today' | '7d'; age?: 'recent' | 'old'; limit: number; offset: number }, ctx: McpContext) {
     requireCaller(ctx);
     return this.jobs.search({ ...input, offset: input.offset, limit: input.limit });
   }
