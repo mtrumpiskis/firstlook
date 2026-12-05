@@ -50,24 +50,24 @@ describe('feed parsers', () => {
 
   it('ashby: hybrid with isRemote is not remote; unlisted jobs are skipped', () => {
     const jobs = parseAshby(JSON.stringify({ jobs: [
-      { id: 'a1', title: 'Senior Martech & Automation Manager', department: 'Commercial', location: 'Sliema, Malta', isListed: true, isRemote: true, workplaceType: 'Hybrid', jobUrl: 'https://jobs.ashbyhq.com/x/a1', publishedAt: '2026-10-16T12:56:10.049+00:00' },
+      { id: 'a1', title: 'Senior Martech & Automation Manager', department: 'Commercial', location: 'Sliema, Malta', isListed: true, isRemote: true, workplaceType: 'Hybrid', employmentType: 'FullTime', jobUrl: 'https://jobs.ashbyhq.com/x/a1', publishedAt: '2026-10-16T12:56:10.049+00:00' },
       { id: 'a2', title: 'Hidden', isListed: false, jobUrl: 'u' },
       { id: 'a3', title: 'Engineer', isRemote: true, workplaceType: 'Remote', jobUrl: 'u3' },
     ] }));
     expect(jobs.map((j) => j.externalId)).toEqual(['a1', 'a3']);
-    expect(jobs[0]).toMatchObject({ location: 'Sliema, Malta', remote: false, department: 'Commercial' });
+    expect(jobs[0]).toMatchObject({ location: 'Sliema, Malta', remote: false, department: 'Commercial', workplace: 'Hybrid', employment: 'FullTime' });
     expect(jobs[1].remote).toBe(true);
   });
 
   it('lever', () => {
-    const [j] = parseLever(JSON.stringify([{ id: 'l1', text: 'Customer Success Manager', categories: { location: 'Atlanta, Georgia', department: 'Customer Success' }, workplaceType: 'hybrid', hostedUrl: 'https://jobs.lever.co/x/l1', createdAt: 1788199939703 }]));
-    expect(j).toMatchObject({ externalId: 'l1', title: 'Customer Success Manager', department: 'Customer Success', remote: false });
+    const [j] = parseLever(JSON.stringify([{ id: 'l1', text: 'Customer Success Manager', categories: { location: 'Atlanta, Georgia', department: 'Customer Success', commitment: 'Fixed-term contract' }, workplaceType: 'hybrid', hostedUrl: 'https://jobs.lever.co/x/l1', createdAt: 1788199939703 }]));
+    expect(j).toMatchObject({ externalId: 'l1', title: 'Customer Success Manager', department: 'Customer Success', remote: false, workplace: 'hybrid', employment: 'Fixed-term contract' });
     expect(parseLever('{"ok":false}')).toEqual([]);
   });
 
   it('smartrecruiters builds the public posting URL', () => {
-    const [j] = parseSmartRecruiters(JSON.stringify({ totalFound: 1, content: [{ id: '744000162088529', name: ' Shopmitarbeiter (m/w/d) ', releasedDate: '2026-11-17T14:17:09.806Z', location: { city: 'Duisburg', country: 'de', remote: false, fullLocation: 'Duisburg, NRW, Germany' }, department: { label: 'TSANW Shops' } }] }), 'tipico');
-    expect(j).toMatchObject({ title: 'Shopmitarbeiter (m/w/d)', location: 'Duisburg, NRW, Germany', url: 'https://jobs.smartrecruiters.com/tipico/744000162088529', department: 'TSANW Shops' });
+    const [j] = parseSmartRecruiters(JSON.stringify({ totalFound: 1, content: [{ id: '744000162088529', name: ' Shopmitarbeiter (m/w/d) ', releasedDate: '2026-11-17T14:17:09.806Z', location: { city: 'Duisburg', country: 'de', remote: false, hybrid: false, fullLocation: 'Duisburg, NRW, Germany' }, department: { label: 'TSANW Shops' }, typeOfEmployment: { label: 'Part-time' } }] }), 'tipico');
+    expect(j).toMatchObject({ title: 'Shopmitarbeiter (m/w/d)', location: 'Duisburg, NRW, Germany', url: 'https://jobs.smartrecruiters.com/tipico/744000162088529', department: 'TSANW Shops', workplace: '', employment: 'Part-time' });
   });
 
   it('smartrecruiters follows pagination until totalFound', async () => {
@@ -82,15 +82,15 @@ describe('feed parsers', () => {
   });
 
   it('recruitee parses its "UTC" timestamps', () => {
-    const [j] = parseRecruitee(JSON.stringify({ offers: [{ id: 2822817, title: 'Junior Salesforce Support Specialist', location: 'Belgrade, Beograd, Serbia', remote: false, department: 'Finance', careers_url: 'https://bettercollective.recruitee.com/o/x', published_at: '2026-11-12 09:24:00 UTC' }] }));
+    const [j] = parseRecruitee(JSON.stringify({ offers: [{ id: 2822817, title: 'Junior Salesforce Support Specialist', location: 'Belgrade, Beograd, Serbia', remote: false, hybrid: true, on_site: false, employment_type_code: 'fulltime_permanent', department: 'Finance', careers_url: 'https://bettercollective.recruitee.com/o/x', published_at: '2026-11-12 09:24:00 UTC' }] }));
     expect(j.postedAt?.toISOString()).toBe('2026-11-12T09:24:00.000Z');
-    expect(j.department).toBe('Finance');
+    expect(j).toMatchObject({ department: 'Finance', workplace: 'hybrid', employment: 'fulltime_permanent' });
   });
 
   it('personio XML', () => {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?><workzag-jobs><position><id>2885178</id><office>Berlin</office><department>Go to Market</department><name>Business Development Representative (d/f/m)</name><createdAt>2026-11-11T17:43:42+00:00</createdAt></position></workzag-jobs>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><workzag-jobs><position><id>2885178</id><office>Berlin</office><department>Go to Market</department><name>Business Development Representative (d/f/m)</name><employmentType>permanent</employmentType><schedule>part-time</schedule><createdAt>2026-11-11T17:43:42+00:00</createdAt></position></workzag-jobs>`;
     const [j] = parsePersonio(xml, 'acme');
-    expect(j).toMatchObject({ externalId: '2885178', title: 'Business Development Representative (d/f/m)', location: 'Berlin', url: 'https://acme.jobs.personio.de/job/2885178' });
+    expect(j).toMatchObject({ externalId: '2885178', title: 'Business Development Representative (d/f/m)', location: 'Berlin', url: 'https://acme.jobs.personio.de/job/2885178', employment: 'permanent part-time' });
   });
 
   it('teamtailor RSS with several locations', () => {
@@ -110,8 +110,8 @@ describe('feed parsers', () => {
   });
 
   it('breezy: hybrid is not remote; several locations are joined', () => {
-    const [j] = parseBreezy(JSON.stringify([{ id: 'e78310f01f5e01', name: 'AI-Augmented Data Engineer F/M', url: 'https://betclic-group.breezy.hr/p/e78310f01f5e01', published_date: '2026-09-11T13:49:58.246Z', department: 'Technology', location: { city: 'Bordeaux', country: { name: 'France' }, is_remote: true, remote_details: { value: 'hybrid' } }, locations: [{ city: 'Bordeaux', country: { name: 'France' } }, { city: 'Porto', country: { name: 'Portugal' } }] }]));
-    expect(j).toMatchObject({ externalId: 'e78310f01f5e01', location: 'Bordeaux, France / Porto, Portugal', remote: false, department: 'Technology' });
+    const [j] = parseBreezy(JSON.stringify([{ id: 'e78310f01f5e01', name: 'AI-Augmented Data Engineer F/M', url: 'https://betclic-group.breezy.hr/p/e78310f01f5e01', type: { name: 'Temporary' }, published_date: '2026-09-11T13:49:58.246Z', department: 'Technology', location: { city: 'Bordeaux', country: { name: 'France' }, is_remote: true, remote_details: { value: 'hybrid' } }, locations: [{ city: 'Bordeaux', country: { name: 'France' } }, { city: 'Porto', country: { name: 'Portugal' } }] }]));
+    expect(j).toMatchObject({ externalId: 'e78310f01f5e01', location: 'Bordeaux, France / Porto, Portugal', remote: false, department: 'Technology', workplace: 'hybrid', employment: 'Temporary' });
     expect(j.postedAt?.toISOString()).toBe('2026-09-11T13:49:58.246Z');
   });
 
@@ -121,8 +121,8 @@ describe('feed parsers', () => {
   });
 
   it('pinpoint', () => {
-    const [j] = parsePinpoint(JSON.stringify({ data: [{ id: '534586', title: 'Senior DevOps Engineer', url: 'https://gig.pinpointhq.com/en/postings/f6d46c10', workplace_type: 'hybrid', job: { department: { name: 'Technology' } }, location: { city: 'St Julians', name: 'Malta' } }] }));
-    expect(j).toMatchObject({ externalId: '534586', title: 'Senior DevOps Engineer', location: 'St Julians, Malta', remote: false, department: 'Technology', url: 'https://gig.pinpointhq.com/en/postings/f6d46c10' });
+    const [j] = parsePinpoint(JSON.stringify({ data: [{ id: '534586', title: 'Senior DevOps Engineer', url: 'https://gig.pinpointhq.com/en/postings/f6d46c10', workplace_type: 'hybrid', employment_type: 'full_time', job: { department: { name: 'Technology' } }, location: { city: 'St Julians', name: 'Malta' } }] }));
+    expect(j).toMatchObject({ externalId: '534586', title: 'Senior DevOps Engineer', location: 'St Julians, Malta', remote: false, department: 'Technology', url: 'https://gig.pinpointhq.com/en/postings/f6d46c10', workplace: 'hybrid', employment: 'full_time' });
   });
 
   it('teamtailor keys: subdomain, region, custom domain', () => {
@@ -180,7 +180,7 @@ describe('feed parsers', () => {
 describe('parseHiBob', () => {
   const body = JSON.stringify({
     jobAdDetails: [
-      { id: 'a1', title: 'Accounting  Specialist', department: 'Finance', site: 'Ireland - Dublin', country: 'Ireland', workspaceTypeId: 'hybrid', publishedAt: '2026-10-14T14:35:02.312541Z' },
+      { id: 'a1', title: 'Accounting  Specialist', department: 'Finance', site: 'Ireland - Dublin', country: 'Ireland', workspaceTypeId: 'hybrid', employmentType: 'Employee FTC', publishedAt: '2026-10-14T14:35:02.312541Z' },
       { id: 'b2', title: 'Engineer', department: 'Technology', site: 'Brazil - Sao Paulo', country: 'Brazil', workspaceTypeId: 'remote', publishedAt: null },
       { id: 'c3', title: 'Analyst', department: '', site: '', country: 'Bulgaria', workspaceTypeId: 'onsite' },
     ],
@@ -189,6 +189,8 @@ describe('parseHiBob', () => {
     const jobs = parseHiBob(body, 'paysafe');
     expect(jobs.map((j) => j.location)).toEqual(['Dublin, Ireland', 'Sao Paulo, Brazil', 'Bulgaria']);
     expect(jobs.map((j) => j.remote)).toEqual([false, true, false]);
+    expect(jobs.map((j) => j.workplace)).toEqual(['hybrid', 'remote', 'onsite']);
+    expect(jobs[0].employment).toBe('Employee FTC');
     expect(jobs[0]).toMatchObject({ externalId: 'a1', title: 'Accounting Specialist', url: 'https://paysafe.careers.hibob.com/jobs/a1' });
     expect(jobs[0].postedAt?.toISOString()).toBe('2026-10-14T14:35:02.312Z');
   });
@@ -223,12 +225,12 @@ describe('parseJobvite', () => {
 
 describe('parseComeet', () => {
   const body = JSON.stringify([
-    { uid: 'E7.47E', name: 'Agile Delivery Manager', department: 'Technology', workplace_type: 'Hybrid', url_active_page: 'https://jobs.888.com/888-position/?uid=E7.47E', location: { name: 'Israel', country: 'IL', city: 'Herzliya Pituach', is_remote: true } },
+    { uid: 'E7.47E', name: 'Agile Delivery Manager', department: 'Technology', workplace_type: 'Hybrid', employment_type: 'Temp', url_active_page: 'https://jobs.888.com/888-position/?uid=E7.47E', location: { name: 'Israel', country: 'IL', city: 'Herzliya Pituach', is_remote: true } },
     { uid: 'E1.00A', name: 'Support Agent', department: 'CS', url_active_page: 'https://jobs.888.com/', url_comeet_hosted_page: 'https://www.comeet.com/jobs/E2.001/E1.00A', workplace_type: 'Remote', location: { name: 'Ceuta', country: 'ES', city: 'Ceuta', is_remote: false } },
   ]);
   it('maps positions and workplace type', () => {
     const jobs = parseComeet(body, 'E2.001/ABC123');
-    expect(jobs[0]).toMatchObject({ externalId: 'E7.47E', location: 'Herzliya Pituach, Israel', remote: false, url: 'https://jobs.888.com/888-position/?uid=E7.47E' });
+    expect(jobs[0]).toMatchObject({ externalId: 'E7.47E', location: 'Herzliya Pituach, Israel', remote: false, url: 'https://jobs.888.com/888-position/?uid=E7.47E', workplace: 'Hybrid', employment: 'Temp' });
     expect(jobs[1]).toMatchObject({ location: 'Ceuta, Spain', remote: true, url: 'https://www.comeet.com/jobs/E2.001/E1.00A' });
   });
   it('needs a "uid/token" key', () => {

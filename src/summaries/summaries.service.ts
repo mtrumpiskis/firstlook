@@ -8,6 +8,7 @@ import type { AppConfig } from '../config.js';
 import { Company, Job, JobDescription, JobSummary, Source } from '../entities/index.js';
 import { DescriptionsService, type DescribedJob } from './descriptions.service.js';
 import { jobLanguages } from '../pipeline/languages.js';
+import { jobEmployment, jobWorkplace } from '../pipeline/worktype.js';
 import { jobSummarySchema, SUMMARY_INSTRUCTIONS, summaryInput, type JobSummaryContent } from './summary.js';
 import { shownSql } from '../pipeline/location.js';
 
@@ -139,6 +140,15 @@ export class SummariesService {
       await this.db.getRepository(JobSummary).save(row);
       // The description often names languages the title does not.
       await this.db.getRepository(Job).update(job.id, { languages: jobLanguages(job.title, summary.languages) });
+      // ...and the work arrangement or contract terms the hiring system does not.
+      const held = await this.db.getRepository(Job).findOne({
+        where: { id: job.id },
+        select: { id: true, title: true, location: true, remote: true, region: true, feedWorkplace: true, feedEmployment: true },
+      });
+      if (held) {
+        const input = { title: held.title, location: held.location, remote: held.remote, region: held.region, feedWorkplace: held.feedWorkplace, feedEmployment: held.feedEmployment, summaryWorkArrangement: summary.workArrangement, summaryEmploymentType: summary.employmentType };
+        await this.db.getRepository(Job).update(job.id, { workplace: jobWorkplace(input), employment: jobEmployment(input) });
+      }
       this.logger.log(`Summarised job ${job.id} (${job.kind}, ${description.length} chars, ${row.inputTokens}/${row.outputTokens} tokens)`);
       return ready(row);
     } catch (error) {
