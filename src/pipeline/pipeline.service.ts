@@ -7,6 +7,7 @@ import { DataSource, In, IsNull, MoreThan, Not, type EntityManager } from 'typeo
 import { ADAPTERS } from '../collect/adapters/index.js';
 import { makeChromeFetcher, makeFetcher } from '../collect/http.js';
 import { jobLanguages, languagesInTitle } from './languages.js';
+import { jobEmployment, jobWorkplace } from './worktype.js';
 import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobSummary, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
@@ -80,6 +81,7 @@ export class PipelineService {
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    await this.refreshWorkTypes({ openOnly: true });
     await this.regroup();
     const staleSince = new Date(Date.now() - STALE_AFTER_DAYS * 86_400_000);
     const stale = sources.filter((s) => s.consecutiveFailures > 0 && results.some((r) => r.sourceId === s.id && !r.ok) && (!s.lastOkAt || s.lastOkAt < staleSince));
@@ -117,6 +119,35 @@ export class PipelineService {
   }
 
   /**
+   * Recomputes `jobs.workplace` and `jobs.employment` from the hiring system's
+   * fields, the title and the stored AI summary. Runs on boot (all jobs), after
+   * every collection and after a new summary (open jobs, or the given ones).
+   */
+  async refreshWorkTypes(scope: { openOnly?: boolean; ids?: string[] } = {}): Promise<number> {
+    const qb = this.db
+      .createQueryBuilder(Job, 'j')
+      .leftJoin(JobSummary, 'm', 'm.jobId = j.id')
+      .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.remote AS remote', 'j.region AS region'])
+      .addSelect(['j.feedWorkplace AS "feedWorkplace"', 'j.feedEmployment AS "feedEmployment"', 'j.workplace AS workplace', 'j.employment AS employment'])
+      .addSelect(`m.summary ->> 'workArrangement'`, 'summaryWorkArrangement')
+      .addSelect(`m.summary ->> 'employmentType'`, 'summaryEmploymentType');
+    if (scope.ids) qb.where('j.id IN (:...ids)', { ids: scope.ids.length ? scope.ids : ['00000000-0000-0000-0000-000000000000'] });
+    else if (scope.openOnly) qb.where('j.removedAt IS NULL');
+    type Row = Parameters<typeof jobWorkplace>[0] & { id: string; workplace: string | null; employment: string | null };
+    const rows = await qb.getRawMany<Row>();
+    let updated = 0;
+    for (const r of rows) {
+      const next = { workplace: jobWorkplace(r), employment: jobEmployment(r) };
+      if (next.workplace !== r.workplace || next.employment !== r.employment) {
+        await this.db.getRepository(Job).update(r.id, next);
+        updated++;
+      }
+    }
+    if (updated && !scope.ids) this.logger.log(`Updated the work and job types of ${updated} jobs`);
+    return updated;
+  }
+
+  /**
    * Re-applies the current classification rules to every job not fixed by
    * hand. Runs on boot, so improving a rule fixes jobs already stored. Not an
    * event: the job itself did not change.
@@ -137,6 +168,7 @@ export class PipelineService {
     }
     if (updated) this.logger.log(`Reclassified ${updated} jobs with the current rules`);
     await this.refreshLanguages();
+    await this.refreshWorkTypes();
     await this.regroup();
 
     // Generic postings (talent pools, open applications) stored before the
@@ -273,6 +305,7 @@ export class PipelineService {
       const inserted = await tx.insert(Job, {
         companyId: source.companyId, sourceId: source.id, externalId: c.externalId,
         title: r.title, location: r.location, region, remote: r.remote, department: r.department, languages: languagesInTitle(r.title),
+        ...feedFields(r),
         family: classifyFamily(r.title, r.department), level: c.fields.level, url: r.url, postedAt: r.postedAt,
         firstSeenAt, lastSeenAt: now, removedAt: null,
         openSince: openSinceFor(now, r.postedAt, isRepost ? removedSince.get(fp) : []),
@@ -290,7 +323,7 @@ export class PipelineService {
       const r = rawByExternal.get(h.externalId)!;
       const region = regionFor(r.location, r.remote);
       await tx.update(Job, ch.id, {
-        title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url,
+        title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url, ...feedFields(r),
         languages: [...new Set([...h.languages, ...languagesInTitle(r.title)])].sort(),
         ...(h.manualOverride ? {} : { family: classifyFamily(r.title, r.department), level: ch.fields.level, region }),
         fingerprint: fingerprint(source.companyId, r.title, h.manualOverride ? h.region : region),
@@ -308,7 +341,7 @@ export class PipelineService {
       const r = rawByExternal.get(h.externalId)!;
       const region = h.manualOverride ? h.region : regionFor(r.location, r.remote);
       await tx.update(Job, ro.id, {
-        title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url,
+        title: r.title, location: r.location, remote: r.remote, department: r.department, url: r.url, ...feedFields(r),
         languages: [...new Set([...h.languages, ...languagesInTitle(r.title)])].sort(),
         ...(h.manualOverride ? {} : { family: classifyFamily(r.title, r.department), level: ro.fields.level, region }),
         fingerprint: fingerprint(source.companyId, r.title, region),
@@ -322,6 +355,12 @@ export class PipelineService {
 
     if (diff.unchanged.length) await tx.update(Job, { id: In(diff.unchanged) }, { lastSeenAt: now });
     for (const s of diff.silent) await tx.update(Job, s.id, { location: s.fields.location, lastSeenAt: now });
+    // The hiring system's work and job type are not tracked fields: a change is a silent update.
+    for (const id of [...diff.unchanged, ...diff.silent.map((s) => s.id)]) {
+      const h = heldById.get(id)!;
+      const next = feedFields(rawByExternal.get(h.externalId)!);
+      if (next.feedWorkplace !== h.feedWorkplace || next.feedEmployment !== h.feedEmployment) await tx.update(Job, id, next);
+    }
 
     if (diff.removed.length) {
       await tx.update(Job, { id: In(diff.removed), removedAt: IsNull() }, { removedAt: now, lastEventType: 'removed', lastEventAt: now });
@@ -330,6 +369,10 @@ export class PipelineService {
     }
     return counts;
   }
+}
+
+function feedFields(r: RawJob): { feedWorkplace: string; feedEmployment: string } {
+  return { feedWorkplace: r.workplace ?? '', feedEmployment: r.employment ?? '' };
 }
 
 function fieldsOf(r: RawJob): JobFields {

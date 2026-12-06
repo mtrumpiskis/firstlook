@@ -19,6 +19,10 @@ export interface JobQuery {
   regions?: string[];
   /** Jobs asking for any of these spoken languages (canonical names). */
   languages?: string[];
+  /** onsite | hybrid | remote (see pipeline/worktype.ts). Jobs whose work type is unknown never match. */
+  workplaces?: string[];
+  /** full-time | part-time | contract | internship. Unknown never matches. */
+  employments?: string[];
   statuses?: string[];
   since?: 'today' | '7d';
   /** recent: first posted under OLD_AFTER_DAYS ago; old: at least that. */
@@ -45,6 +49,10 @@ export interface JobCard {
   location: string;
   region: string;
   remote: boolean;
+  /** onsite | hybrid | remote, or null when no source says. */
+  workplace: string | null;
+  /** full-time | part-time | contract | internship, or null when no source says. */
+  employment: string | null;
   family: string;
   level: string;
   status: string;
@@ -106,6 +114,8 @@ export class JobsService {
     if (query.levels?.length) qb.andWhere('j.level IN (:...levels)', { levels: query.levels });
     if (query.regions?.length) qb.andWhere('j.region IN (:...regions)', { regions: query.regions });
     if (query.languages?.length) qb.andWhere('j.languages && CAST(:languages AS text[])', { languages: query.languages });
+    if (query.workplaces?.length) qb.andWhere('j.workplace IN (:...workplaces)', { workplaces: query.workplaces });
+    if (query.employments?.length) qb.andWhere('j.employment IN (:...employments)', { employments: query.employments });
     if (query.companyId) qb.andWhere('j.companyId = :companyId', { companyId: query.companyId });
     if (query.unseen) qb.andWhere('j.linkedinCheckedAt IS NOT NULL AND j.linkedinSeenAt IS NULL');
     if (query.since === 'today') qb.andWhere('j.firstSeenAt >= :since', { since: maltaMidnight(now) });
@@ -152,6 +162,7 @@ export class JobsService {
     const li = linkedinState(j.linkedinCheckedAt, j.linkedinSeenAt);
     return {
       id: j.id, path: jobPath({ id: j.id, title: j.title, company: c?.c_name ?? '' }), title: j.title, company: c?.c_name ?? '', companySlug: c?.c_slug ?? '', logo: c?.c_domain ? `/api/logos/${c.c_slug}` : null, location: j.location, region: j.region, remote: j.remote,
+      workplace: j.workplace, employment: j.employment,
       family: j.family, level: j.level, status: displayStatus(j.lastEventType, j.lastEventAt, now), url: httpUrl(j.url),
       firstSeenAt: j.firstSeenAt.toISOString(), openSince: j.openSince.toISOString(),
       dateKind: dateKind(j.firstSeenAt, j.postedAt, j.openSince), age: jobAge(j.openSince, now), linkedin: li,
@@ -198,6 +209,12 @@ export class JobsService {
       .groupBy('l.name').having('COUNT(*) >= :min', { min: MIN_LANGUAGE_JOBS })
       .orderBy('count', 'DESC').addOrderBy('l.name')
       .getRawMany<{ name: string; count: number }>();
+    const counted = (column: 'workplace' | 'employment') => base()
+      .select(`j.${column}`, 'name').addSelect('COUNT(*)::int', 'count')
+      .andWhere(`j.${column} IS NOT NULL`).groupBy(`j.${column}`)
+      .getRawMany<{ name: string; count: number }>();
+    const workplaces = await counted('workplace');
+    const employments = await counted('employment');
     const { companies } = (await base().select('COUNT(DISTINCT j.companyId)::int', 'companies').getRawOne<{ companies: number }>()) ?? { companies: 0 };
     const { checked } = (await base().select('COUNT(*)::int', 'checked').andWhere('j.linkedinCheckedAt IS NOT NULL').getRawOne<{ checked: number }>()) ?? { checked: 0 };
     const last = await this.db.getRepository(Source).createQueryBuilder('s').select('MAX(s.lastOkAt)', 'at').getRawOne<{ at: Date | null }>();
@@ -208,6 +225,8 @@ export class JobsService {
       families,
       regions,
       languages,
+      workplaces,
+      employments,
       linkedinChecked: checked > 0,
       updatedAt: last?.at ? new Date(last.at).toISOString() : null,
     };

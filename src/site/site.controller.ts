@@ -106,6 +106,7 @@ export class SiteController {
       location: job.location,
       region: job.region,
       remote: job.remote,
+      employment: job.employment,
       postedAt: job.postedAt ? new Date(job.postedAt) : null,
       firstSeenAt: new Date(job.firstSeenAt),
       openSince: new Date(job.openSince),

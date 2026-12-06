@@ -73,6 +73,13 @@ export class Job {
   @Column({ type: 'text', default: 'Mid' }) level: string;
   /** Spoken languages the job asks for (title + AI summary; see pipeline/languages.ts). */
   @Column({ type: 'text', array: true, default: () => "'{}'" }) languages: string[];
+  /** The hiring system's own work-arrangement / employment-type fields, as published ('' when it has none). */
+  @Column({ type: 'text', default: '' }) feedWorkplace: string;
+  @Column({ type: 'text', default: '' }) feedEmployment: string;
+  /** onsite | hybrid | remote, or null when unknown (feed + title + AI summary; see pipeline/worktype.ts). */
+  @Column({ type: 'text', nullable: true }) workplace: string | null;
+  /** full-time | part-time | contract | internship, or null when unknown. */
+  @Column({ type: 'text', nullable: true }) employment: string | null;
   @Column({ type: 'text' }) url: string;
   @Column({ type: 'timestamptz', nullable: true }) postedAt: Date | null;
   @Index() @Column({ type: 'timestamptz' }) firstSeenAt: Date;
