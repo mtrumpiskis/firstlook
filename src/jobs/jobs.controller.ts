@@ -9,6 +9,7 @@ import { list } from './jobs.logic.js';
 import { JobsService } from './jobs.service.js';
 import { regionForCountry } from '../pipeline/location.js';
 import { canonicalLanguage } from '../pipeline/languages.js';
+import { canonicalEmployment, canonicalWorkplace } from '../pipeline/worktype.js';
 
 const PAGE_SIZE = 48;
 
@@ -18,6 +19,8 @@ const jobsQuerySchema = z.object({
   levels: z.string().max(200).optional(),
   regions: z.string().max(300).optional(),
   languages: z.string().max(300).optional(),
+  workplaces: z.string().max(100).optional(),
+  employments: z.string().max(100).optional(),
   statuses: z.string().max(100).optional(),
   since: z.enum(['today', '7d', 'any']).optional(),
   age: z.enum(['recent', 'old', 'any']).optional(),
@@ -64,6 +67,8 @@ export class JobsController {
       levels: list(query.levels),
       regions: list(query.regions),
       languages: list(query.languages).map(canonicalLanguage).filter((l): l is string => l !== null),
+      workplaces: list(query.workplaces).map(canonicalWorkplace).filter((w) => w !== null),
+      employments: list(query.employments).map(canonicalEmployment).filter((e) => e !== null),
       statuses: list(query.statuses),
       since: query.since === 'any' ? undefined : query.since,
       age: query.age === 'any' ? undefined : query.age,

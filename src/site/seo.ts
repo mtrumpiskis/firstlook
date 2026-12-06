@@ -1,5 +1,6 @@
 // Pure helpers for the server-rendered pages: URLs, the landing-page registry
 // and the JobPosting structured data Google's job listings read.
+import { SCHEMA_EMPLOYMENT, type Employment } from '../pipeline/worktype.js';
 import { FAMILIES } from '../pipeline/classify.js';
 import { EUROPEAN_REGIONS, firstPlace } from '../pipeline/location.js';
 import { jobAge } from '../jobs/jobs.logic.js';
@@ -124,6 +125,8 @@ export interface PostingInput {
   location: string;
   region: string;
   remote: boolean;
+  /** full-time | part-time | contract | internship, or null when unknown (then left out). */
+  employment?: string | null;
   postedAt: Date | null;
   firstSeenAt: Date;
   openSince: Date;
@@ -167,6 +170,8 @@ export function jobPosting(job: PostingInput, now = new Date()): Record<string, 
     directApply: false,
     url: job.url,
   };
+  const employmentType = job.employment ? SCHEMA_EMPLOYMENT[job.employment as Employment] : undefined;
+  if (employmentType) posting.employmentType = employmentType;
   if (!remoteOnly) {
     posting.jobLocation = {
       '@type': 'Place',

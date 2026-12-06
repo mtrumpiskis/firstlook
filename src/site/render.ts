@@ -4,6 +4,7 @@
 import type { HiringActivity } from '../jobs/hiring.js';
 import { FAST_CLOSE_DAYS, HIRING_MIN_CLOSED, HIRING_MIN_WATCH_DAYS } from '../jobs/hiring.js';
 import type { JobCard, JobDetail } from '../jobs/jobs.service.js';
+import { EMPLOYMENT_LABELS, WORKPLACE_LABELS, workTags, type Employment, type Workplace } from '../pipeline/worktype.js';
 import type { JobSummaryContent } from '../summaries/summary.js';
 import { companyPath, escapeHtml as e, jsonLd, SITE_URL } from './seo.js';
 
@@ -71,7 +72,7 @@ function logo(job: Pick<JobCard, 'company' | 'logo'>, extra = ''): string {
 }
 
 function whereLine(job: JobCard): string {
-  return [job.location || job.region, job.remote && !/remote/i.test(job.location) ? 'Remote' : '', job.level, job.family !== 'Other' ? job.family : ''].filter(Boolean).join(' · ');
+  return [job.location || job.region, ...workTags(job), job.level, job.family !== 'Other' ? job.family : ''].filter(Boolean).join(' · ');
 }
 
 export function jobCard(job: JobCard, now: Date): string {
@@ -209,7 +210,8 @@ function list(title: string, items: string[]): string {
 }
 
 function summaryBox(s: JobSummaryContent): string {
-  const chips = [s.salary, s.workArrangement, ...s.languages.map((l) => `Speaks ${l}`)].filter((c): c is string => Boolean(c));
+  // Summaries made before employmentType existed lack it.
+  const chips = [s.salary, s.workArrangement, s.employmentType, ...s.languages.map((l) => `Speaks ${l}`)].filter((c): c is string => Boolean(c));
   return `<section class="summary" aria-labelledby="summary-title">
   <div class="group-label" id="summary-title">Summary</div>
   <p class="summary-overview">${e(s.overview)}</p>
@@ -263,7 +265,9 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   const { job } = input;
   const imported = job.history.some((h) => h.type === 'imported');
   const facts: [string, string][] = ([
-    ['Location', [job.location || job.region, job.remote && !/remote/i.test(job.location) ? 'Remote' : ''].filter(Boolean).join(' · ')],
+    ['Location', job.location || job.region],
+    ['Work type', job.workplace ? WORKPLACE_LABELS[job.workplace as Workplace] ?? '' : job.remote ? 'Remote' : ''],
+    ['Job type', job.employment ? EMPLOYMENT_LABELS[job.employment as Employment] ?? '' : ''],
     ['Level', job.level],
     ['Area', job.family !== 'Other' ? job.family : ''],
     ['Department', job.department],

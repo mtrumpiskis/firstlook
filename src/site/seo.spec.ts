@@ -68,6 +68,12 @@ describe('jobPosting', () => {
     expect(jobPosting(posting({ region: 'Remote', remote: true }))).toBeNull();
   });
 
+  it('states the job type only when it is known', () => {
+    expect(jobPosting(posting({ employment: 'contract' }))?.employmentType).toBe('CONTRACTOR');
+    expect(jobPosting(posting({ employment: 'internship' }))?.employmentType).toBe('INTERN');
+    expect(jobPosting(posting())).not.toHaveProperty('employmentType');
+  });
+
   it('leaves out roles first posted a year or more ago', () => {
     const now = new Date('2026-11-19T12:00:00Z');
     expect(jobPosting(posting({ openSince: new Date('2026-01-01T00:00:00Z') }), now)).not.toBeNull();
@@ -84,7 +90,7 @@ describe('jobPosting', () => {
 
 const card = (over: Partial<JobCard> = {}): JobCard => ({
   id: ID, path: '/jobs/acme-x-3f2a9c1e', title: 'Analyst <img src=x onerror=alert(1)>', company: 'Acme & Co', companySlug: 'acme', logo: null,
-  location: 'Malta', region: 'Malta', remote: false, family: 'Compliance', level: 'Mid', status: 'New', url: 'https://jobs.example.com/1',
+  location: 'Malta', region: 'Malta', remote: false, workplace: null, employment: null, family: 'Compliance', level: 'Mid', status: 'New', url: 'https://jobs.example.com/1',
   firstSeenAt: '2026-11-18T05:00:00Z', openSince: '2026-11-18T05:00:00Z', dateKind: 'seen', age: 'recent', linkedin: 'unknown', linkedinLagDays: null, ...over,
 });
 
