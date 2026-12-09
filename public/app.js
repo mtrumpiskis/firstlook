@@ -97,6 +97,17 @@ function renderPills() {
       refresh();
     }, 'pill-near', near.count));
   }
+  // One tap to remote roles: the same as ticking only Remote under Work type.
+  const remote = (s?.workplaces ?? []).find((w) => w.name === 'remote' && w.count > 0);
+  if (remote) {
+    const only = state.workplaces.size === 1 && state.workplaces.has('remote');
+    box.append(pill('Remote', only, () => {
+      state.workplaces.clear();
+      if (!only) state.workplaces.add('remote');
+      renderFilterGroups();
+      refresh();
+    }, 'pill-near', remote.count));
+  }
   box.append(pill('All', state.family === 'All', () => setFamily('All'), '', s?.total));
   for (const f of s?.families ?? []) {
     if (f.name === 'Other') continue;
