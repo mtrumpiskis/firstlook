@@ -14,7 +14,9 @@
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-0F1F3D">
 </p>
 
-firstlook reads the careers pages of **155 iGaming employers every hour** and lists every open role in Europe on one page, stamped with the moment it first appeared. No recruiters, no reposted ads, no listings that closed months ago.
+firstlook reads the careers pages of **over 130 iGaming employers every hour** and lists every open role in Europe on one page, stamped with the moment it first appeared. No recruiters, no reposted ads, no listings that closed months ago.
+
+![The firstlook job feed: new iGaming roles in Europe, filterable by country, remote and job family](docs/screenshot.png)
 
 ## What you get
 
@@ -30,7 +32,7 @@ firstlook reads the careers pages of **155 iGaming employers every hour** and li
 
 ```mermaid
 flowchart LR
-  A[155 employers' hiring systems] -->|hourly| B[22 adapters]
+  A[Employers' hiring systems] -->|hourly| B[22 adapters]
   B --> C[Diff engine]
   C --> D[(Postgres:<br/>jobs, versions,<br/>events, snapshots)]
   D --> E[Website + SEO pages]
