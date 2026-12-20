@@ -1,17 +1,19 @@
 import { Logger, StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { NotFoundPageFilter } from './site/not-found.filter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.enableShutdownHooks();
   // Validates every parameter that declares a Zod schema (@Query({ schema })).
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+  app.useGlobalFilters(new NotFoundPageFilter(app.get(HttpAdapterHost).httpAdapter));
   app.use(compression());
   // HTTPS-only headers (upgrade-insecure-requests, HSTS) belong to production,
   // where the tunnel terminates TLS. Locally the site is served over plain
