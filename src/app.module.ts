@@ -8,6 +8,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { validateConfig, type AppConfig } from './config.js';
 import { dataSourceOptions } from './database/options.js';
+import { AgentsModule } from './agents/agents.module.js';
 import { ContactModule } from './contact/contact.module.js';
 import { DigestModule } from './digest/digest.module.js';
 import { HealthController } from './health.controller.js';
@@ -41,7 +42,9 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     ServeStaticModule.forRoot({
       rootPath: join(import.meta.dirname, '..', 'public'),
       // Server-rendered pages (src/site) are excluded so they reach their controller.
-      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml', '/email/{*path}'],
+      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml', '/email/{*path}', '/llms.txt', '/.well-known/{*path}'],
+      // Only / gets index.html. The default ('*') sent it with 200 for every unknown path; those now 404 (NotFoundPageFilter).
+      renderPath: '/',
       // /about serves about.html.
       serveStaticOptions: { extensions: ['html'] },
     }),
@@ -53,6 +56,7 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     ContactModule,
     DigestModule,
     VisitsModule,
+    AgentsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

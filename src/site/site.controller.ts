@@ -3,13 +3,14 @@ import type { Response } from 'express';
 import { DEFAULT_HIDDEN_FAMILIES, JobsService } from '../jobs/jobs.service.js';
 import { DescriptionsService } from '../summaries/descriptions.service.js';
 import {
-  hubPage, itemListData, jobPage, listPage, notFoundPage,
+  hubPage, itemListData, jobPage, listPage,
   type Crumb, type LinkItem,
 } from './render.js';
 import {
   companyPath, familyBySlug, familyFacet, FAMILY_FACETS, idPrefixFromSlug, jobPosting, landingHeading, landingPath,
   MIN_COMBO_JOBS, regionBySlug, regionFacet, regionPhrase, REGION_FACETS, SITE_URL, truncate, type Facet,
 } from './seo.js';
+import { notFoundHtml } from './not-found.filter.js';
 import { SiteService, type FacetCount } from './site.service.js';
 import { sitemapXml } from './sitemap.js';
 
@@ -322,7 +323,6 @@ export class SiteController {
   }
 
   private notFound(res: Response, path: string) {
-    const links = REGION_FACETS.slice(0, 5).map((r) => ({ label: landingHeading(undefined, r), href: landingPath(undefined, r) }));
-    sendHtml(res, 404, notFoundPage(path, [{ label: 'Search all jobs', href: '/' }, ...links]));
+    sendHtml(res, 404, notFoundHtml(path));
   }
 }
