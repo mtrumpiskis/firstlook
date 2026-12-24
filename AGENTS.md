@@ -8,7 +8,7 @@ Public website listing every open job at iGaming employers ("Every new iGaming j
 - `npm test` (Vitest, `*.spec.ts` next to sources), `npm run typecheck`, `npm run lint` (oxlint).
 - CI (`.github/workflows/ci.yml`: lint, typecheck, build, test, gitleaks) must be green before merging: check `gh pr checks <n>`. A lefthook pre-commit hook runs `gitleaks` on staged changes (`lefthook install` once per clone).
 - `npm run migration:generate -- src/database/migrations/<Name>` after any entity change, review it, commit it. `npm run migration:run` / `migration:show` against the `.env` database.
-- Prod on the Pi: `make up` (add `PROFILES=tunnel` for cloudflared), `make deploy`, `make logs`, `make psql`, `make db-backup`, `make db-restore FILE=...`. `make help` lists everything.
+- Prod on the Pi: `make up` (add `PROFILES=tunnel` for cloudflared), `make deploy`, `make logs`, `make psql`, `make db-backup`, `make db-restore FILE=...`. `make help` lists everything. There is no daily backup: `make deploy` starts with `make db-backup` (about 20 min), which keeps only the newest dump in `backups/`.
 
 ## Map of the code
 

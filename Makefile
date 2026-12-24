@@ -30,7 +30,8 @@ restart: ## Restart all prod services
 build: ## Rebuild the app image
 	$(COMPOSE) build app
 
-deploy: ## Pull, rebuild, recreate (migrations run on app boot), then smoke-check
+deploy: ## Back up the DB (keeps only that one), pull, rebuild, recreate (migrations run on app boot), smoke-check
+	$(MAKE) db-backup
 	git pull --ff-only
 	$(MAKE) build
 	$(COMPOSE) up -d --remove-orphans
@@ -55,8 +56,8 @@ psql: ## Open psql on the prod database
 sh: ## Shell into the running app container
 	$(COMPOSE) exec app sh
 
-db-backup: ## Take an immediate pg_dump into ./backups
-	$(COMPOSE) run --rm --entrypoint /bin/sh db-backup /db-backup.sh once
+db-backup: ## pg_dump into ./backups, then delete older dumps (only one is kept)
+	$(COMPOSE) run --rm db-backup
 
 db-restore: ## Overwrite the prod DB from a dump: make db-restore FILE=backups/<name>.dump
 	@test -n "$(FILE)" || { echo "usage: make db-restore FILE=backups/<name>.dump"; exit 1; }
