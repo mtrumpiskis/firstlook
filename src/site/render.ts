@@ -6,7 +6,7 @@ import { FAST_CLOSE_DAYS, HIRING_MIN_CLOSED, HIRING_MIN_WATCH_DAYS } from '../jo
 import type { JobCard, JobDetail } from '../jobs/jobs.service.js';
 import { EMPLOYMENT_LABELS, WORKPLACE_LABELS, workTags, type Employment, type Workplace } from '../pipeline/worktype.js';
 import type { JobSummaryContent } from '../summaries/summary.js';
-import { companyPath, escapeHtml as e, jsonLd, SITE_URL } from './seo.js';
+import { companyPath, escapeHtml as e, familyFacet, jsonLd, regionFacet, regionPhrase, SITE_URL } from './seo.js';
 
 const MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0F1F3D"/><path d="M14 50 A36 36 0 0 1 50 14" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round"/><path d="M14 50 A24 24 0 0 1 38 26" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.7"/><path d="M14 50 A12 12 0 0 1 26 38" fill="none" stroke="#FF6B35" stroke-width="6" stroke-linecap="round" opacity="0.45"/></svg>';
 
@@ -261,6 +261,32 @@ export function ageNote(job: Dated): string {
   return `<p class="note age-note">First posted on ${e(dateText(new Date(job.openSince)))}, ${when}. Roles listed this long are often always-open postings, so check with the employer that it is still being filled.</p>`;
 }
 
+/**
+ * What the daily email would bring for this region and area: "new Payments
+ * jobs in Malta", "new remote iGaming jobs". Same as signupPhrase in public/app.js.
+ */
+export function signupPhrase(region?: string, family?: string): string {
+  const area = family ? familyFacet(family)?.label : undefined;
+  const what = `${area ?? 'iGaming'} jobs`;
+  const where = region ? regionFacet(region) : undefined;
+  if (!where) return `new ${what}`;
+  if (where.value === 'Remote') return `new remote ${what}`;
+  return `new ${what} ${regionPhrase(where)}`;
+}
+
+/** Opens the sign-up dialog on the home page with this region and area ticked. */
+export function signupHref(region?: string, family?: string): string {
+  const p = new URLSearchParams();
+  if (region && regionFacet(region)) p.set('region', region);
+  if (family && familyFacet(family)) p.set('family', family);
+  const q = p.toString();
+  return q ? `/#signup&${q}` : '/#signup';
+}
+
+function signupNudge(text: string, region?: string, family?: string): string {
+  return `<div class="nudge"><span>${e(text)}</span><a class="link-btn" href="${e(signupHref(region, family))}">Sign up free</a></div>`;
+}
+
 export function jobPage(input: JobPageInput, now = new Date()): string {
   const { job } = input;
   const imported = job.history.some((h) => h.type === 'imported');
@@ -292,6 +318,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <article class="job-main">
     <div class="job-head">${logo(job, ' logo-lg')}<div><a class="company-link" href="${e(companyPath(job.companySlug))}">${e(job.company)}</a>${tag ? ` ${tag}` : ''}</div></div>
     ${closed}
+    ${job.closed ? signupNudge(`Don't miss the next one: get ${signupPhrase(job.region, job.family)} by email, once a day.`, job.region, job.family) : ''}
     <div class="job-actions">${apply}<span class="fine">${e(dateLine(job, now))}${ageFlag(job)}</span></div>
     ${job.closed ? '' : ageNote(job)}
     ${input.summary ? summaryBox(input.summary) : ''}
@@ -300,7 +327,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <aside class="job-side">
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>
     ${history}
-    <div class="nudge"><span>Get new jobs like this in a free daily email.</span><a class="link-btn" href="/#signup">Sign up free</a></div>
+    ${job.closed ? '' : signupNudge(`Get ${signupPhrase(job.region, job.family)} in a free daily email.`, job.region, job.family)}
     ${input.facetLinks.length ? `<nav class="side-links" aria-label="More jobs like this"><h2>More jobs like this</h2><ul>${input.facetLinks.map((l) => `<li><a href="${e(l.href)}">${e(l.label)}</a></li>`).join('')}</ul></nav>` : ''}
   </aside>
 </div>
@@ -325,6 +352,8 @@ export interface ListPageInput {
   linkGroups: { title: string; links: LinkItem[] }[];
   /** Company pages: the employer's hiring activity, shown under the intro. */
   hiring?: { company: string; activity: HiringActivity };
+  /** Landing pages: the region and area the daily-email nudge pre-ticks. */
+  signup?: { region?: string; family?: string };
 }
 
 const roles = (k: number) => `${n(k)} ${k === 1 ? 'role' : 'roles'}`;
@@ -371,7 +400,11 @@ export function listPage(input: ListPageInput, now = new Date()): string {
   const grid = input.jobs.length
     ? `<div class="grid">${input.jobs.map((j) => jobCard(j, now)).join('\n')}</div>`
     : '<div class="empty">No open jobs here right now. New ones appear within the hour of being published.</div>';
+  const signup = input.signup
+    ? signupNudge(`Get ${signupPhrase(input.signup.region, input.signup.family)} by email, once a day.`, input.signup.region, input.signup.family)
+    : '';
   const body = `<p class="page-intro">${e(input.intro)}</p>
+${signup}
 ${input.hiring && input.page === 1 ? hiringPanel(input.hiring.company, input.hiring.activity) : ''}
 ${grid}
 ${pager}

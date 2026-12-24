@@ -237,6 +237,7 @@ export class SiteController {
       pageSize: PAGE_SIZE,
       basePath,
       linkGroups,
+      signup: { region: region?.value, family: family?.value },
     }));
   }
 

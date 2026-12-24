@@ -3,6 +3,12 @@
 // job titles come from third-party feeds.
 
 const TOKEN_KEY = 'firstlook.token';
+// When the sign-up prompt last appeared: it shows at most once a week.
+const PROMPT_KEY = 'firstlook.promptAt';
+const PROMPT_QUIET_MS = 7 * 86400000;
+const PROMPT_AFTER_JOBS = 3; // job details opened in this visit
+const PROMPT_AFTER_CARDS = 18; // or scrolled this far down the grid
+const SIGNUP_CARD_AT = 12; // the sign-up card's place in the first page of the grid
 const LEVELS = ['Junior', 'Mid', 'Senior', 'Lead'];
 const STATUSES = ['New', 'Changed', 'Reposted'];
 // iGaming hubs first in the Location filter; the rest by number of jobs.
@@ -15,6 +21,10 @@ const WORKPLACES = [['onsite', 'On-site'], ['hybrid', 'Hybrid'], ['remote', 'Rem
 const EMPLOYMENTS = [['contract', 'Contract / freelance'], ['part-time', 'Part-time'], ['internship', 'Internship']];
 const WORKPLACE_TEXT = Object.fromEntries(WORKPLACES);
 const EMPLOYMENT_TEXT = { 'full-time': 'Full-time', ...Object.fromEntries(EMPLOYMENTS) };
+// Area names in sentences. Same as FAMILY_LABELS in src/site/seo.ts.
+const FAMILY_LABELS = { 'Live casino': 'Live Casino', Retail: 'Retail and Betting Shop', 'Customer support': 'Customer Support', Tech: 'Tech and Engineering', People: 'HR and Talent' };
+const REGION_PHRASES = { UK: 'in the UK', Netherlands: 'in the Netherlands', 'Isle of Man': 'on the Isle of Man' };
+const regionWhere = (name) => REGION_PHRASES[name] ?? `in ${name}`;
 
 const state = {
   q: '',
@@ -89,8 +99,7 @@ function renderPills() {
   const near = (s?.regions ?? []).find((r) => r.name === s?.visitorRegion);
   if (near) {
     const only = state.regions.size === 1 && state.regions.has(near.name);
-    const where = { UK: 'in the UK', Netherlands: 'in the Netherlands', 'Isle of Man': 'on the Isle of Man' }[near.name] ?? `in ${near.name}`;
-    box.append(pill(`Jobs ${where}`, only, () => {
+    box.append(pill(`Jobs ${regionWhere(near.name)}`, only, () => {
       state.regions.clear();
       if (!only) state.regions.add(near.name);
       renderFilterGroups();
@@ -193,6 +202,8 @@ async function refresh() {
     if (id !== requestId) return; // a newer search replaced this one
     state.last = data;
     grid.replaceChildren(...data.jobs.map(card));
+    if (!signedUp() && data.jobs.length > SIGNUP_CARD_AT) grid.insertBefore(signupCard(), grid.children[SIGNUP_CARD_AT]);
+    watchScroll();
     renderFooter();
   } catch {
     if (id !== requestId) return;
@@ -223,11 +234,12 @@ async function loadMore() {
   state.last = next;
   $('grid').append(...next.jobs.map(card));
   renderFooter();
+  maybePrompt(browsingContext());
 }
 
 function renderFooter() {
   const d = state.last;
-  const shown = $('grid').children.length;
+  const shown = $('grid').querySelectorAll('a.card').length;
   $('empty').hidden = d.matching !== 0;
   $('status-line').textContent = d.matching ? `${d.matching.toLocaleString('en-GB')} jobs match` : '';
   const more = shown < d.matching;
@@ -331,7 +343,9 @@ const HISTORY_TEXT = {
   removed: "Closed on the employer's site",
 };
 
+let currentJob = null;
 function renderJob(job) {
+  currentJob = job;
   fillLogo($('job-logo'), job);
   $('job-title').textContent = job.title;
   $('job-company').textContent = job.company;
@@ -371,7 +385,8 @@ function renderJob(job) {
     el('span', { textContent: HISTORY_TEXT[h.type] ?? h.type }),
     ...h.changes.map((c) => el('span', { className: 'meta', textContent: c })),
   )));
-  $('job-nudge').hidden = Boolean(state.last?.signedIn);
+  $('job-nudge').hidden = signedUp();
+  $('job-nudge-text').textContent = `Get ${signupPhrase(jobContext(job))} in a free daily email.`;
 }
 
 // ---------- AI summary ----------
@@ -417,8 +432,10 @@ function renderSummary(result) {
 }
 
 let jobRequest = 0;
+let jobsOpened = 0;
 async function openJob(id, preview) {
   const req = ++jobRequest;
+  jobsOpened += 1;
   const current = () => req === jobRequest && !$('job').hidden;
   if (preview) renderJob(preview);
   renderSummary('loading');
@@ -436,7 +453,7 @@ async function openJob(id, preview) {
   }
 }
 
-$('job-signup').addEventListener('click', () => { closeDialog($('job')); openDialog('signup'); });
+$('job-signup').addEventListener('click', () => { const ctx = jobContext(currentJob); closeDialog($('job')); openSignup(ctx); });
 
 // ---------- dialogs ----------
 
@@ -447,7 +464,7 @@ function openDialog(id) {
   overlay.hidden = false;
   document.body.classList.add('dialog-open');
   (id === 'job' ? overlay.querySelector('.close') : overlay.querySelector('input, button:not(.close)'))?.focus();
-  if (id === 'signup') renderSignupPrefs();
+  if (id === 'signup') { renderSignupPrefs(); hidePrompt(); markPrompted(); }
   if (id === 'filters') $('show-btn').textContent = state.last ? `Show ${state.last.matching.toLocaleString('en-GB')} jobs` : 'Show jobs';
 }
 function closeDialog(overlay) {
@@ -457,8 +474,10 @@ function closeDialog(overlay) {
   }
   document.body.classList.remove('dialog-open');
   lastFocus?.focus?.();
+  // Reading a third job is real interest: offer the daily email once it closes.
+  if (overlay.id === 'job' && jobsOpened >= PROMPT_AFTER_JOBS) maybePrompt(jobContext(currentJob));
 }
-document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openDialog(b.dataset.open)));
+document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => (b.dataset.open === 'signup' ? openSignup() : openDialog(b.dataset.open))));
 document.querySelectorAll('.overlay').forEach((o) => {
   o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-close]')) closeDialog(o); });
 });
@@ -478,7 +497,8 @@ $('clear-filters').addEventListener('click', () => {
 function renderSignupPrefs() {
   const s = state.summary;
   const box = $('signup-prefs');
-  if (!s || box.dataset.ready) return;
+  if (!s) return;
+  if (box.dataset.ready) { applySignupContext(); return; }
   box.dataset.ready = '1';
   const names = (s.regions ?? []).map((r) => r.name).filter((r) => r !== 'Other');
   const regions = [...HUBS.filter((h) => names.includes(h)), ...names.filter((n) => !HUBS.includes(n))];
@@ -505,6 +525,135 @@ function renderSignupPrefs() {
     group('Countries', 'Leave all unticked for every country in Europe.', 'regions', regions, s.visitorRegion ? [s.visitorRegion] : [], 8),
     group('Areas', 'Leave all unticked for every area.', 'families', families, []),
   );
+  applySignupContext();
+}
+
+// ---------- sign-up context and prompts ----------
+// The daily email starts with what the visitor is looking at: the job they
+// read, or the filters they browse with. They can change it in the dialog.
+
+let signupContext = { regions: [], families: [] };
+
+function browsingContext() {
+  const regions = [...state.regions];
+  if (!regions.length && state.workplaces.size === 1 && state.workplaces.has('remote')) regions.push('Remote');
+  return { regions, families: state.family !== 'All' ? [state.family] : [] };
+}
+
+function jobContext(job) {
+  if (!job) return browsingContext();
+  return { regions: job.region && job.region !== 'Other' ? [job.region] : [], families: job.family && job.family !== 'Other' ? [job.family] : [] };
+}
+
+// Nothing chosen: the visitor's own country, as before.
+function withDefaults(ctx) {
+  const region = state.summary?.visitorRegion;
+  return { regions: ctx.regions.length ? ctx.regions : region ? [region] : [], families: ctx.families };
+}
+
+// "new Payments jobs in Malta", "new remote iGaming jobs". Same as signupPhrase in src/site/render.ts.
+function signupPhrase(ctx) {
+  const what = `${ctx.families.length === 1 ? FAMILY_LABELS[ctx.families[0]] ?? ctx.families[0] : 'iGaming'} jobs`;
+  if (ctx.regions.length !== 1) return `new ${what}`;
+  return ctx.regions[0] === 'Remote' ? `new remote ${what}` : `new ${what} ${regionWhere(ctx.regions[0])}`;
+}
+
+function applySignupContext() {
+  const ctx = withDefaults(signupContext);
+  for (const input of document.querySelectorAll('#signup-prefs input[type=checkbox]')) {
+    input.checked = (input.name === 'regions' ? ctx.regions : ctx.families).includes(input.value);
+    const label = input.closest('label');
+    if (input.checked && label?.hidden) label.hidden = false;
+  }
+  if (!$('signup-intro').hidden) $('signup-title').textContent = `Get ${signupPhrase(ctx)} by email`;
+}
+
+function openSignup(ctx = browsingContext()) {
+  signupContext = ctx;
+  openDialog('signup');
+}
+
+const signedUp = () => Boolean(state.token || state.last?.signedIn);
+
+function readPromptAt() {
+  try { return Number(localStorage.getItem(PROMPT_KEY)) || 0; } catch { return 0; }
+}
+let promptedThisPage = false;
+function markPrompted() {
+  promptedThisPage = true;
+  try { localStorage.setItem(PROMPT_KEY, String(Date.now())); } catch { /* private mode: once per page */ }
+}
+
+let promptContext = { regions: [], families: [] };
+
+// A box at the bottom of the screen that never blocks the page: shown once,
+// then quiet for a week whatever the visitor does.
+function maybePrompt(ctx) {
+  if (signedUp() || promptedThisPage || !$('prompt').hidden) return;
+  if (document.querySelector('.overlay:not([hidden])')) return;
+  if (Date.now() - readPromptAt() < PROMPT_QUIET_MS) return;
+  markPrompted();
+  promptContext = ctx;
+  $('prompt-title').textContent = `Get ${signupPhrase(withDefaults(ctx))} by email`;
+  $('prompt').hidden = false;
+}
+function hidePrompt() { $('prompt').hidden = true; }
+
+$('prompt-close').addEventListener('click', hidePrompt);
+$('prompt-more').addEventListener('click', () => { const email = $('pr-email').value; hidePrompt(); openSignup(promptContext); if (email) $('su-email').value = email; });
+$('prompt-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('prompt-error');
+  err.hidden = true;
+  const ctx = withDefaults(promptContext);
+  const email = $('pr-email').value.trim();
+  try {
+    const data = await submitSignup({ email, regions: ctx.regions, families: ctx.families });
+    $('prompt-form').hidden = true;
+    $('prompt-more').hidden = true;
+    $('prompt-note').textContent = data.emailing
+      ? `Almost done: we sent a confirmation link to ${email}. Click it to start the daily email (check spam if it isn't there).`
+      : 'Thanks, you are signed up.';
+    await refresh();
+  } catch (error) {
+    err.textContent = error.message;
+    err.hidden = false;
+  }
+});
+
+// Scrolling well down the first page is the other sign of interest.
+let scrollWatch = null;
+function watchScroll() {
+  scrollWatch?.disconnect();
+  const target = $('grid').querySelectorAll('a.card')[PROMPT_AFTER_CARDS - 1];
+  if (!target || signedUp()) return;
+  scrollWatch = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    scrollWatch.disconnect();
+    maybePrompt(browsingContext());
+  });
+  scrollWatch.observe(target);
+}
+
+// A card in the grid, so the offer sits where people are already looking.
+function signupCard() {
+  const ctx = withDefaults(browsingContext());
+  const what = signupPhrase(ctx);
+  const button = el('button', { type: 'button', className: 'btn btn-orange', textContent: 'Sign up free' });
+  button.addEventListener('click', () => openSignup(browsingContext()));
+  return el('div', { className: 'card card-signup' },
+    el('h3', { textContent: 'Get jobs like these by email' }),
+    el('p', { textContent: `${what[0].toUpperCase()}${what.slice(1)}, once a day. Free, one-click unsubscribe.` }),
+    button,
+  );
+}
+
+async function submitSignup(body) {
+  const res = await fetch('/api/signups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid email address.' : 'Something went wrong. Please try again.');
+  const data = await res.json();
+  saveToken(data.token);
+  return data;
 }
 
 const picked = (name) => [...document.querySelectorAll(`#signup-prefs input[name="${name}"]:checked`)].map((i) => i.value);
@@ -515,10 +664,7 @@ $('signup-form').addEventListener('submit', async (e) => {
   err.hidden = true;
   const body = { email: $('su-email').value.trim(), regions: picked('regions'), families: picked('families') };
   try {
-    const res = await fetch('/api/signups', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(res.status === 400 ? 'Please enter a valid email address.' : 'Something went wrong. Please try again.');
-    const data = await res.json();
-    saveToken(data.token);
+    const data = await submitSignup(body);
     if (data.emailing) {
       // Double opt-in: nothing is sent until the link in that email is clicked.
       const done = $('signup-done');
@@ -563,5 +709,10 @@ refresh();
 // Shared links: /#job=<id> opens that job's modal.
 const sharedJob = location.hash.match(/^#job=([0-9a-f-]{36})$/i)?.[1];
 if (sharedJob) void openJob(sharedJob);
-// Job and landing pages link to /#signup for the daily email.
-else if (location.hash === '#signup') openDialog('signup');
+// Job and landing pages link to /#signup for the daily email, with the
+// region and area to tick: /#signup&region=Malta&family=Payments.
+else if (location.hash.startsWith('#signup')) {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const one = (v) => (v ? [v] : []);
+  openSignup({ regions: one(p.get('region')), families: one(p.get('family')) });
+}
