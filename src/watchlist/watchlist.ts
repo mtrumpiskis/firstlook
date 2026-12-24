@@ -184,6 +184,9 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'BrainRocket', slug: 'brainrocket', domain: 'brainrocket.com', segment: 'platform', hubs: ['Cyprus', 'Poland'], sources: [{ kind: 'greenhouse', key: 'brainrocketltd' }] },
   { name: 'Traffic Label', slug: 'traffic-label', domain: 'trafficlabel.com', segment: 'affiliate', hubs: ['Czechia'], sources: [{ kind: 'teamtailor', key: 'jobs.trafficlabel.com' }] },
   { name: 'North Star Network', slug: 'north-star-network', domain: 'northstarnetwork.com', segment: 'affiliate', hubs: ['North America', 'France'], sources: [{ kind: 'teamtailor', key: 'northstarnetwork-1711439398' }] },
+  { name: 'BETER', slug: 'beter', domain: 'beter.co', segment: 'supplier', hubs: ['Ukraine', 'Serbia', 'Bulgaria'], sources: [{ kind: 'breezy', key: 'beter' }] },
+  { name: 'Playnetic', slug: 'playnetic', domain: 'playnetic.com', segment: 'supplier', hubs: ['Malta', 'Cyprus', 'Poland'], sources: [{ kind: 'teamtailor', key: 'careers.playnetic.com' }] },
+  { name: 'Legendz', slug: 'legendz', segment: 'operator', hubs: ['Malta', 'Spain'], sources: [{ kind: 'teamtailor', key: 'legendz' }] },
 ];
 
 /**
