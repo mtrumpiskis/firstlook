@@ -1,4 +1,4 @@
-import { countryCode, isBot, maltaDay, referrerHost, visitorHash, visitPath } from './visits.logic.js';
+import { countryCode, isBot, maltaDay, referrerHost, visitorHash, visitPath, visitSource } from './visits.logic.js';
 
 const CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -44,6 +44,20 @@ describe('referrerHost', () => {
     expect(referrerHost('', 'firstlookroles.com')).toBe('');
     expect(referrerHost('javascript:alert(1)', 'firstlookroles.com')).toBe('');
     expect(referrerHost('android-app://com.slack/', 'firstlookroles.com')).toBe('');
+  });
+});
+
+describe('visitSource', () => {
+  it('prefers a sane utm_source over the referrer', () => {
+    expect(visitSource('', 'chatgpt.com', 'firstlookroles.com')).toBe('chatgpt.com');
+    expect(visitSource('https://chatgpt.com/', 'ChatGPT.com ', 'firstlookroles.com')).toBe('chatgpt.com');
+    expect(visitSource('', 'www.perplexity.ai', 'firstlookroles.com')).toBe('perplexity.ai');
+  });
+  it('falls back to the referrer host when utm_source is missing or junk', () => {
+    expect(visitSource('https://www.google.com/search', '', 'firstlookroles.com')).toBe('google.com');
+    expect(visitSource('https://www.google.com/search', '<script>', 'firstlookroles.com')).toBe('google.com');
+    expect(visitSource('', 'x'.repeat(61), 'firstlookroles.com')).toBe('');
+    expect(visitSource('', '', 'firstlookroles.com')).toBe('');
   });
 });
 
