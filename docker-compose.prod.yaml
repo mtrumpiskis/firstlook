@@ -184,12 +184,17 @@ services:
   # Create the tunnel in the Cloudflare dashboard, point its public hostname
   # at http://app:3000, and put its token in TUNNEL_TOKEN.
   cloudflared:
-    image: cloudflare/cloudflared:2025.11.1
+    # Cloudflare stops supporting a release a year after it ships: bump this
+    # before then (the Zero Trust dashboard marks the tunnel "Unsupported").
+    image: cloudflare/cloudflared:2026.12.2
     profiles: ['tunnel']
     restart: unless-stopped
     command: ['tunnel', '--no-autoupdate', 'run']
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+      # Since 2026.4.0 the default is "auto", which can pick IPv6 first; the
+      # backend bridge network has no IPv6, so keep the edge on IPv4.
+      TUNNEL_EDGE_IP_VERSION: '4'
     dns: *public-dns
     depends_on:
       app:
