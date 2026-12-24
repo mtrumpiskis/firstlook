@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, MoreThanOrEqual } from 'typeorm';
 import { Signup, SiteVisit } from '../entities/index.js';
-import { ACTIVE_WINDOW_MS, countryCode, isBot, maltaDay, referrerHost, visitorHash, visitPath, VISITORS_MAX_PER_DAY, type VisitDto } from './visits.logic.js';
+import { ACTIVE_WINDOW_MS, countryCode, isBot, maltaDay, visitorHash, visitPath, visitSource, VISITORS_MAX_PER_DAY, type VisitDto } from './visits.logic.js';
 
 export interface VisitRequest {
   ip: string;
@@ -41,7 +41,7 @@ export class VisitsService {
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (day, visitor) DO UPDATE SET pageviews = site_visits.pageviews + 1, "lastSeenAt" = now()
        RETURNING (xmax = 0) AS inserted`,
-      [day, visitor, countryCode(req.country), visitPath(input.path), referrerHost(input.referrer, req.host)],
+      [day, visitor, countryCode(req.country), visitPath(input.path), visitSource(input.referrer, input.source, req.host)],
     );
     if (rows[0]?.inserted) today.inserted++;
   }

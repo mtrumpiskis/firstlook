@@ -9,6 +9,8 @@ import { pagePath } from '../contact/contact.logic.js';
 export const visitSchema = z.object({
   path: z.string().max(300).default(''),
   referrer: z.string().max(1000).default(''),
+  /** The page's ?utm_source=, e.g. chatgpt.com. AI apps often send it without a referrer. */
+  source: z.string().max(200).default(''),
 });
 export type VisitDto = z.infer<typeof visitSchema>;
 
@@ -46,6 +48,17 @@ export function referrerHost(referrer: string, ownHost: string | undefined): str
   } catch {
     return '';
   }
+}
+
+/**
+ * Where a visit came from: the link's utm_source when it has a sane one
+ * (ChatGPT, Claude and Perplexity add it, and their apps send no referrer),
+ * otherwise the referring site's host. '' means direct.
+ */
+export function visitSource(referrer: string, utmSource: string, ownHost: string | undefined): string {
+  const source = utmSource.trim().toLowerCase().replace(/^www\./, '');
+  if (/^[a-z0-9][a-z0-9._-]{0,59}$/.test(source)) return source;
+  return referrerHost(referrer, ownHost);
 }
 
 /** Cloudflare's CF-IPCountry as a two-letter code, or '' (unknown, Tor, local). */
