@@ -1,5 +1,5 @@
 import type { JobCard } from '../jobs/jobs.service.js';
-import { agoText, descriptionBody, jobCard, jobPage, listPage } from './render.js';
+import { agoText, descriptionBody, jobCard, jobPage, listPage, signupHref, signupPhrase } from './render.js';
 import {
   descriptionHtml, familyBySlug, idPrefixFromSlug, jobPath, jobPosting, jsonLd, landingHeading, landingPath, regionBySlug, slugify, truncate,
   type PostingInput,
@@ -134,6 +134,8 @@ describe('render', () => {
       meta: { title: 't', description: 'd', path: '/jobs/acme-x-3f2a9c1e', noindex: true },
     }, now);
     expect(html).toContain('This job closed on 17 Nov 2026');
+    expect(html).toContain('miss the next one: get new Compliance jobs in Malta by email');
+    expect(html).toContain('href="/#signup&amp;region=Malta&amp;family=Compliance"');
     expect(html).not.toContain('View and apply');
     expect(html).toContain('<meta name="robots" content="noindex, follow">');
     expect(html).not.toContain('rel="canonical"');
@@ -148,6 +150,33 @@ describe('render', () => {
     expect(html).toContain('href="/igaming-jobs/malta?page=3" rel="next"');
     expect(html).toContain('Page 2 of 3');
     expect(html).toContain('<link rel="canonical" href="https://firstlookroles.com/igaming-jobs/malta?page=2">');
+  });
+});
+
+describe('sign-up nudges', () => {
+  const now = new Date('2026-11-18T06:00:00Z');
+  it('names the region and area the daily email would bring', () => {
+    expect(signupPhrase('Malta', 'Payments')).toBe('new Payments jobs in Malta');
+    expect(signupPhrase('UK', 'People')).toBe('new HR and Talent jobs in the UK');
+    expect(signupPhrase('Remote', 'Tech')).toBe('new remote Tech and Engineering jobs');
+    expect(signupPhrase('Other', 'Other')).toBe('new iGaming jobs');
+    expect(signupPhrase()).toBe('new iGaming jobs');
+  });
+
+  it('links to the sign-up dialog with known values only', () => {
+    expect(signupHref('Isle of Man', 'Live casino')).toBe('/#signup&region=Isle+of+Man&family=Live+casino');
+    expect(signupHref('Other', 'Other')).toBe('/#signup');
+    expect(signupHref('<x>', undefined)).toBe('/#signup');
+  });
+
+  it('puts the nudge on landing pages', () => {
+    const html = listPage({
+      meta: { title: 't', description: 'd', path: '/igaming-jobs/payments/malta' }, crumbs: [{ label: 'Home', href: '/' }], heading: 'h',
+      intro: 'x', jobs: [card()], matching: 1, page: 1, pageSize: 48, basePath: '/igaming-jobs/payments/malta', linkGroups: [],
+      signup: { region: 'Malta', family: 'Payments' },
+    }, now);
+    expect(html).toContain('Get new Payments jobs in Malta by email, once a day.');
+    expect(html).toContain('href="/#signup&amp;region=Malta&amp;family=Payments"');
   });
 });
 
