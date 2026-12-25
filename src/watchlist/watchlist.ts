@@ -187,6 +187,10 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'BETER', slug: 'beter', domain: 'beter.co', segment: 'supplier', hubs: ['Ukraine', 'Serbia', 'Bulgaria'], sources: [{ kind: 'breezy', key: 'beter' }] },
   { name: 'Playnetic', slug: 'playnetic', domain: 'playnetic.com', segment: 'supplier', hubs: ['Malta', 'Cyprus', 'Poland'], sources: [{ kind: 'teamtailor', key: 'careers.playnetic.com' }] },
   { name: 'Legendz', slug: 'legendz', segment: 'operator', hubs: ['Malta', 'Spain'], sources: [{ kind: 'teamtailor', key: 'legendz' }] },
+  { name: 'Enjoy Gaming', slug: 'enjoy-gaming', domain: 'enjoygaming.com', segment: 'supplier', hubs: ['Slovakia'], sources: [{ kind: 'recruitee', key: 'enjoygaming' }] },
+  { name: 'Patrianna', slug: 'patrianna', domain: 'patrianna.com', segment: 'platform', hubs: ['Gibraltar', 'Malta', 'Ukraine', 'Poland'], sources: [{ kind: 'ashby', key: 'patrianna' }] },
+  { name: 'B2Spin', slug: 'b2spin', domain: 'b2spin.com', segment: 'operator', hubs: ['Malta', 'Bulgaria', 'Ukraine'], sources: [{ kind: 'ashby', key: 'b2spin' }] },
+  { name: 'ARB Interactive', slug: 'arb-interactive', domain: 'arb-interactive.com', segment: 'operator', hubs: ['North America', 'Spain'], sources: [{ kind: 'ashby', key: 'arb-interactive' }] },
 ];
 
 /**
