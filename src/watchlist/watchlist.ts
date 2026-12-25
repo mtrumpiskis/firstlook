@@ -191,6 +191,10 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Patrianna', slug: 'patrianna', domain: 'patrianna.com', segment: 'platform', hubs: ['Gibraltar', 'Malta', 'Ukraine', 'Poland'], sources: [{ kind: 'ashby', key: 'patrianna' }] },
   { name: 'B2Spin', slug: 'b2spin', domain: 'b2spin.com', segment: 'operator', hubs: ['Malta', 'Bulgaria', 'Ukraine'], sources: [{ kind: 'ashby', key: 'b2spin' }] },
   { name: 'ARB Interactive', slug: 'arb-interactive', domain: 'arb-interactive.com', segment: 'operator', hubs: ['North America', 'Spain'], sources: [{ kind: 'ashby', key: 'arb-interactive' }] },
+  { name: 'Sisu Group', slug: 'sisu-group', domain: 'sisugroup.com', segment: 'operator', hubs: ['Estonia', 'Spain'], sources: [{ kind: 'teamtailor', key: 'sisugroup' }] },
+  { name: 'Longshot Systems', slug: 'longshot-systems', domain: 'longshotsystems.co.uk', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'workable', key: 'longshot-systems-ltd' }] },
+  { name: 'Alea', slug: 'alea', domain: 'alea.com', segment: 'platform', hubs: ['Spain', 'Malta', 'Netherlands'], sources: [{ kind: 'teamtailor', key: 'alea' }] },
+  { name: 'Thrill Labs', slug: 'thrill-labs', domain: 'thrill.com', segment: 'operator', hubs: ['Estonia', 'Europe'], sources: [{ kind: 'ashby', key: 'thrill-labs' }] },
 ];
 
 /**

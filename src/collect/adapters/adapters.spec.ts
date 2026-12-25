@@ -100,6 +100,11 @@ describe('feed parsers', () => {
     expect(j.postedAt?.toISOString()).toBe('2026-11-17T15:48:58.000Z');
   });
 
+  it('reads the city and country when a Teamtailor office has no name', () => {
+    const rss = '<rss xmlns:tt="https://teamtailor.com/locations"><channel><item><tt:locations><tt:location><tt:name/><tt:city>Tallinn</tt:city><tt:country>Estonia</tt:country></tt:location></tt:locations></item></channel></rss>';
+    expect(parseTeamtailor(rss)[0].location).toBe('Tallinn, Estonia');
+  });
+
   it('bamboohr', () => {
     const jobs = parseBambooHr(JSON.stringify({ meta: { totalCount: 2 }, result: [
       { id: '44', jobOpeningName: '2D Game Artist - Game Development', departmentLabel: 'Art', location: { city: 'Stockholm', state: 'Stockholm' }, atsLocation: { country: null, state: null, province: null, city: null }, isRemote: null, locationType: '0' },
