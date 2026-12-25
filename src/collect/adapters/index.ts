@@ -106,7 +106,8 @@ export function parseTeamtailor(body: string): RawJob[] {
   const data = xml.parse(body) as { rss?: { channel?: { item?: any[] } } };
   return (data.rss?.channel?.item ?? []).map((j) => {
     const locs: any[] = j.locations?.location ?? [];
-    const location = place(locs.map((l) => clean(l.name)).filter(Boolean).join(' / '));
+    const locations = locs.map((l) => clean(l.name) || [clean(l.city), clean(l.country)].filter(Boolean).join(', '));
+    const location = place(locations.filter(Boolean).join(' / '));
     return {
       externalId: String(j.guid),
       title: clean(j.title),
