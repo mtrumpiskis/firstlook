@@ -195,6 +195,10 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Longshot Systems', slug: 'longshot-systems', domain: 'longshotsystems.co.uk', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'workable', key: 'longshot-systems-ltd' }] },
   { name: 'Alea', slug: 'alea', domain: 'alea.com', segment: 'platform', hubs: ['Spain', 'Malta', 'Netherlands'], sources: [{ kind: 'teamtailor', key: 'alea' }] },
   { name: 'Thrill Labs', slug: 'thrill-labs', domain: 'thrill.com', segment: 'operator', hubs: ['Estonia', 'Europe'], sources: [{ kind: 'ashby', key: 'thrill-labs' }] },
+  { name: 'Bede Gaming', slug: 'bede-gaming', domain: 'bedegaming.com', segment: 'platform', hubs: ['UK'], sources: [{ kind: 'pinpoint', key: 'bedegaming' }] },
+  { name: 'Games Global', slug: 'games-global', domain: 'gamesglobal.com', segment: 'supplier', hubs: ['Isle of Man', 'South Africa'], sources: [{ kind: 'hibob', key: 'gamesglobal' }] },
+  { name: 'MuchBetter', slug: 'muchbetter', domain: 'muchbetter.com', segment: 'payments', hubs: ['UK'], sources: [{ kind: 'hibob', key: 'muchbetter' }] },
+  { name: 'PayRetailers', slug: 'payretailers', domain: 'payretailers.com', segment: 'payments', hubs: ['Spain', 'Bulgaria'], sources: [{ kind: 'hibob', key: 'payretailers' }] },
 ];
 
 /**
