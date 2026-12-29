@@ -18,6 +18,8 @@ export interface WatchlistEntry {
 }
 
 export const WATCHLIST: WatchlistEntry[] = [
+  { name: 'White Swan Predicts', slug: 'white-swan-predicts', segment: 'supplier', hubs: ['UK'], sources: [{ kind: 'pinpoint', key: 'whiteswandata' }] },
+  { name: 'QTech Games', slug: 'qtech-games', domain: 'qtechgames.com', segment: 'platform', hubs: ['Spain', 'Sweden'], sources: [{ kind: 'teamtailor', key: 'jobs.qtechgames.com' }] },
   { name: 'DinoTech', slug: 'dinotech', segment: 'platform', hubs: ['Malta', 'North Macedonia'], sources: [{ kind: 'teamtailor', key: 'dinotech' }] },
   { name: 'iTalent PLUS (recruiter)', slug: 'italentplus', segment: 'recruiter', hubs: ['Malta', 'Gibraltar'], sources: [{ kind: 'teamtailor', key: 'italentplus' }] },
   { name: 'Betsson Group', slug: 'betsson', domain: 'betssongroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'greenhouse', key: 'betsson' }] },
