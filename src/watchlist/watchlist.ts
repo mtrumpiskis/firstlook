@@ -12,12 +12,14 @@ export interface WatchlistEntry {
   slug: string;
   /** Website domain for the logo. Left out where the site has no usable icon. */
   domain?: string;
-  segment: 'operator' | 'supplier' | 'platform' | 'affiliate' | 'payments' | 'other';
+  segment: 'operator' | 'supplier' | 'platform' | 'affiliate' | 'payments' | 'recruiter' | 'other';
   hubs: string[];
   sources: { kind: string; key: string }[];
 }
 
 export const WATCHLIST: WatchlistEntry[] = [
+  { name: 'DinoTech', slug: 'dinotech', segment: 'platform', hubs: ['Malta', 'North Macedonia'], sources: [{ kind: 'teamtailor', key: 'dinotech' }] },
+  { name: 'iTalent PLUS (recruiter)', slug: 'italentplus', segment: 'recruiter', hubs: ['Malta', 'Gibraltar'], sources: [{ kind: 'teamtailor', key: 'italentplus' }] },
   { name: 'Betsson Group', slug: 'betsson', domain: 'betssongroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'greenhouse', key: 'betsson' }] },
   { name: 'LeoVegas Group', slug: 'leovegas', domain: 'leovegasgroup.com', segment: 'operator', hubs: ['Malta', 'Sweden'], sources: [{ kind: 'ashby', key: 'leovegasgroup' }] },
   { name: 'Evolution', slug: 'evolution', domain: 'evolution.com', segment: 'supplier', hubs: ['Malta', 'Georgia', 'Latvia'], sources: [{ kind: 'smartrecruiters', key: 'evolution' }] },

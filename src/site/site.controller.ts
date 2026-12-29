@@ -98,7 +98,7 @@ export class SiteController {
     const role = [job.level, job.family !== 'Other' ? job.family.toLowerCase() : '', 'role'].filter(Boolean).join(' ');
     const metaDescription = summary?.overview
       ?? `${job.title} at ${job.company}${job.location ? ` in ${job.location}` : ''}${job.remote && !/remote/i.test(job.location) ? ' (remote)' : ''}. ${role.charAt(0).toUpperCase()}${role.slice(1)}, listed on ${job.company}'s own careers page. Read the full description and apply.`;
-    const posting = job.closed ? null : jobPosting({
+    const posting = job.closed || job.viaRecruiter ? null : jobPosting({
       title: job.title,
       company: job.company,
       companyDomain: job.companyDomain,
@@ -251,7 +251,7 @@ export class SiteController {
     const result = await this.jobs.search({ companyId: company.id, allFamilies: true, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE });
     if (page > 1 && !result.jobs.length) return this.notFound(res, `${basePath}?page=${page}`);
     const regions = await this.site.companyRegions(company.id);
-    const activity = page === 1 ? await this.jobs.hiringActivity(company.id) : null;
+    const activity = page === 1 && company.segment !== 'recruiter' ? await this.jobs.hiringActivity(company.id) : null;
     const spread = regions.slice(0, 4).map((r) => `${n(r.count)} ${r.region === 'Remote' ? 'remote' : r.region === 'Other' ? 'elsewhere' : `in ${r.region}`}`).join(', ');
     const intro = result.matching
       ? `${company.name} has ${n(result.matching)} open ${result.matching === 1 ? 'job' : 'jobs'}${spread ? ` (${spread})` : ''}. We read ${company.name}'s own careers page every hour, so new roles appear here soon after they are published.`

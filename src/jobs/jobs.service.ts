@@ -76,6 +76,7 @@ export interface JobDetail extends JobCard {
   removedAt: string | null;
   externalId: string;
   companyDomain: string | null;
+  viaRecruiter?: boolean;
   history: HistoryEntry[];
 }
 
@@ -175,7 +176,7 @@ export class JobsService {
     const row = await this.db
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
-      .select(['j', 'c.name', 'c.slug', 'c.domain'])
+      .select(['j', 'c.name', 'c.slug', 'c.domain', 'c.segment'])
       .where(`j.id = :id AND ${shownSql()}`, { id })
       .getRawAndEntities();
     const job = row.entities[0];
@@ -190,6 +191,7 @@ export class JobsService {
       closed: job.removedAt !== null,
       removedAt: job.removedAt?.toISOString() ?? null,
       externalId: job.externalId,
+      viaRecruiter: row.raw[0]?.c_segment === 'recruiter',
       companyDomain: (row.raw[0] as CompanyRaw | undefined)?.c_domain ?? null,
       history: events.map((e) => historyEntry(e.type, e.at, e.changes)),
     };
@@ -272,10 +274,10 @@ export class JobsService {
   }
 
   /** hiringActivity by company slug, for the agency MCP. Null when unknown. */
-  async hiringActivityBySlug(slug: string, now = new Date()): Promise<{ company: string; slug: string; activity: HiringActivity } | null> {
-    const company = await this.db.getRepository(Company).findOne({ where: { slug }, select: { id: true, name: true, slug: true } });
+  async hiringActivityBySlug(slug: string, now = new Date()): Promise<{ company: string; slug: string; activity: HiringActivity | null } | null> {
+    const company = await this.db.getRepository(Company).findOne({ where: { slug }, select: { id: true, name: true, slug: true, segment: true } });
     if (!company) return null;
-    return { company: company.name, slug: company.slug, activity: await this.hiringActivity(company.id, now) };
+    return { company: company.name, slug: company.slug, activity: company.segment === 'recruiter' ? null : await this.hiringActivity(company.id, now) };
   }
 
   /** Events since a moment, for the agency MCP and the daily email. */
