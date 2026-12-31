@@ -1,7 +1,7 @@
 #!/bin/sh
 # One pg_dump of the prod database into $BACKUP_DIR, then delete every older
-# dump: we keep exactly one backup. Run by `make db-backup`, which `make deploy`
-# runs first, so the backup is the database as it was before the last deploy.
+# dump: we keep exactly one backup. Run by hand with `make db-backup`,
+# only when the owner asks for a backup.
 # Connection comes from the standard PG* env vars.
 set -eu
 
