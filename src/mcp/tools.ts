@@ -136,7 +136,7 @@ export class AdminTools {
       company: z.string().min(2).max(120),
       kind: z.enum(ADAPTER_KINDS as [string, ...string[]]),
       key: z.string().min(1).max(120),
-      segment: z.enum(['operator', 'supplier', 'platform', 'affiliate', 'payments', 'recruiter', 'other']).default('other'),
+      segment: z.enum(['operator', 'supplier', 'platform', 'affiliate', 'payments', 'recruiter', 'fintech', 'crypto', 'other']).default('other').describe('fintech and crypto: employers outside iGaming, only their compliance jobs are collected'),
       hubs: z.array(z.string()).max(10).default([]),
       domain: z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i).max(120).optional().describe('Company website domain, e.g. "kambi.com", used to fetch its logo. Also updates an existing company.'),
     }),

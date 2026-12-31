@@ -171,7 +171,7 @@ ${body}
       </section>
       <section>
         <h2>Browse</h2>
-        <p><a href="/igaming-jobs/malta">Malta</a> · <a href="/igaming-jobs/cyprus">Cyprus</a> · <a href="/igaming-jobs/gibraltar">Gibraltar</a> · <a href="/igaming-jobs/uk">UK</a> · <a href="/igaming-jobs/remote">Remote</a> · <a href="/igaming-jobs">All locations, roles and companies</a></p>
+        <p><a href="/igaming-jobs/malta">Malta</a> · <a href="/igaming-jobs/cyprus">Cyprus</a> · <a href="/igaming-jobs/gibraltar">Gibraltar</a> · <a href="/igaming-jobs/uk">UK</a> · <a href="/igaming-jobs/remote">Remote</a> · <a href="/compliance-jobs">Compliance and AML</a> · <a href="/igaming-jobs">All locations, roles and companies</a></p>
       </section>
     </div>
   </footer>
@@ -195,6 +195,8 @@ export interface JobPageInput {
   similar: JobCard[];
   similarLink: LinkItem | null;
   facetLinks: LinkItem[];
+  /** "All <company> jobs", or "... compliance jobs" when we hold no others. */
+  companyJobs?: string;
 }
 
 const HISTORY_TEXT: Record<string, string> = {
@@ -318,7 +320,7 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <article class="job-main">
     <div class="job-head">${logo(job, ' logo-lg')}<div><a class="company-link" href="${e(companyPath(job.companySlug))}">${e(job.company)}</a>${tag ? ` ${tag}` : ''}</div></div>
     ${closed}
-    ${job.closed ? signupNudge(`Don't miss the next one: get ${signupPhrase(job.region, job.family)} by email, once a day.`, job.region, job.family) : ''}
+    ${job.closed && job.igaming !== false ? signupNudge(`Don't miss the next one: get ${signupPhrase(job.region, job.family)} by email, once a day.`, job.region, job.family) : ''}
     <div class="job-actions">${apply}<span class="fine">${e(dateLine(job, now))}${ageFlag(job)}</span></div>
     ${job.closed ? '' : ageNote(job)}
     ${input.summary ? summaryBox(input.summary) : ''}
@@ -327,11 +329,11 @@ export function jobPage(input: JobPageInput, now = new Date()): string {
   <aside class="job-side">
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>
     ${history}
-    ${job.closed ? '' : signupNudge(`Get ${signupPhrase(job.region, job.family)} in a free daily email.`, job.region, job.family)}
+    ${job.closed || job.igaming === false ? '' : signupNudge(`Get ${signupPhrase(job.region, job.family)} in a free daily email.`, job.region, job.family)}
     ${input.facetLinks.length ? `<nav class="side-links" aria-label="More jobs like this"><h2>More jobs like this</h2><ul>${input.facetLinks.map((l) => `<li><a href="${e(l.href)}">${e(l.label)}</a></li>`).join('')}</ul></nav>` : ''}
   </aside>
 </div>
-${cards(`More jobs at ${job.company}`, input.sameCompany, { label: `All ${job.company} jobs`, href: companyPath(job.companySlug) })}
+${cards(`More jobs at ${job.company}`, input.sameCompany, { label: input.companyJobs ?? `All ${job.company} jobs`, href: companyPath(job.companySlug) })}
 ${cards('Similar jobs', input.similar, input.similarLink)}`;
   return layout(input.meta, input.crumbs, job.title, `${job.company}${job.location ? ` · ${job.location}` : ''}`, body);
 }
@@ -353,7 +355,7 @@ export interface ListPageInput {
   /** Company pages: the employer's hiring activity, shown under the intro. */
   hiring?: { company: string; activity: HiringActivity };
   /** Landing pages: the region and area the daily-email nudge pre-ticks. */
-  signup?: { region?: string; family?: string };
+  signup?: { region?: string; family?: string; text?: string };
 }
 
 const roles = (k: number) => `${n(k)} ${k === 1 ? 'role' : 'roles'}`;
@@ -401,7 +403,7 @@ export function listPage(input: ListPageInput, now = new Date()): string {
     ? `<div class="grid">${input.jobs.map((j) => jobCard(j, now)).join('\n')}</div>`
     : '<div class="empty">No open jobs here right now. New ones appear within the hour of being published.</div>';
   const signup = input.signup
-    ? signupNudge(`Get ${signupPhrase(input.signup.region, input.signup.family)} by email, once a day.`, input.signup.region, input.signup.family)
+    ? signupNudge(input.signup.text ?? `Get ${signupPhrase(input.signup.region, input.signup.family)} by email, once a day.`, input.signup.region, input.signup.family)
     : '';
   const body = `<p class="page-intro">${e(input.intro)}</p>
 ${signup}

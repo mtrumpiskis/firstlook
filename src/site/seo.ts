@@ -90,6 +90,10 @@ export const familyBySlug = (slug: string) => FAMILY_FACETS.find((f) => f.slug =
 export const regionFacet = (value: string) => REGION_FACETS.find((f) => f.value === value);
 export const familyFacet = (value: string) => FAMILY_FACETS.find((f) => f.value === value);
 
+/** Compliance roles at iGaming, fintech and crypto employers: the one page that is not iGaming only. */
+export const COMPLIANCE_PATH = '/compliance-jobs';
+export const COMPLIANCE_HEADING = 'Compliance and AML Jobs in Europe';
+
 /** A combined family + location page is only worth having with this many open jobs. */
 export const MIN_COMBO_JOBS = 5;
 

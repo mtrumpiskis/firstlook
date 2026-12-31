@@ -5,6 +5,8 @@
 // places gets the first European one it mentions, so "London / New York" is
 // UK and stays visible.
 
+import { OUTSIDE_IGAMING } from './sectors.js';
+
 interface RegionRule {
   name: string;
   /** Case-insensitive names, plus case-sensitive codes ("US", ", MA") that would otherwise match ordinary words. */
@@ -47,7 +49,7 @@ const RULES: RegionRule[] = [
   eu('Germany', 'DE', w(String.raw`germany|deutschland|berlin|munich|m[uü]nchen|hamburg|duisburg|cologne|k[oö]ln|frankfurt|d[uü]sseldorf|stuttgart|leipzig|eschborn|b[oö]blingen|coburg`)),
   eu('Austria', 'AT', w(String.raw`austria|[oö]sterreich|vienna|wien|graz|linz|salzburg|innsbruck`)),
   eu('Switzerland', 'CH', w(String.raw`switzerland|schweiz|zurich|z[uü]rich|geneva|gen[eè]ve|basel|lausanne|zug`)),
-  eu('Netherlands', 'NL', w(String.raw`netherlands|holland|amsterdam|rotterdam|the hague|utrecht|eindhoven`)),
+  eu('Netherlands', 'NL', w(String.raw`netherlands|holland|amsterdam|rotterdam|the hague|utrecht|eindhoven|maastricht`)),
   eu('Belgium', 'BE', w(String.raw`belgium|brussels|bruxelles|antwerp|ghent`)),
   eu('Luxembourg', 'LU', w('luxembourg')),
   eu('France', 'FR', w(String.raw`france|paris|bordeaux|lyon|marseille|toulouse|lille|nantes`)),
@@ -68,11 +70,12 @@ const RULES: RegionRule[] = [
   eu('Ukraine', 'UA', w(String.raw`ukraine|kyiv|kiev|lviv|kharkiv|dnipro|odesa`)),
   eu('Georgia', 'GE', w(String.raw`t'?bilisi|batumi`)),
   eu('Armenia', 'AM', w(String.raw`armenia|yerevan`)),
+  eu('Turkey', 'TR', w(String.raw`turkey|t[uü]rkiye|[iİ]stanbul|ankara|izmir`)),
   away('North America', w(String.raw`united states|usa|canada|toronto|vancouver|montreal|ontario|new york|new jersey|las vegas|chicago|pennsylvania|michigan|boston|san francisco|los angeles|miami|atlanta|denver|austin|seattle|philadelphia|tulsa|scottsdale|calgary|burnaby|ohio|texas|florida|california|nevada|arizona|colorado|illinois|massachusetts|virginia|tennessee|north carolina|oklahoma|oregon|indiana|kentucky|louisiana|maryland|minnesota|missouri|wisconsin|connecticut|iowa|alabama|alaska|arkansas|hawaii|idaho|kansas|mississippi|montana|nebraska|new hampshire|new mexico|north dakota|south carolina|south dakota|utah|vermont|west virginia|wyoming|rhode island|washington,? dc`), new RegExp(`\\b(US|USA)\\b|, (${US_STATES})\\b`)),
-  away('Latin America', w(String.raw`latam|latin america|mexico|colombia|medell[ií]n|bogot[aá]|argentina|buenos aires|brazil|brasil|s[aã]o paulo|rio de janeiro|peru|lima|chile|santiago|uruguay|montevideo|costa rica|panama|tijuana|aguascalientes`)),
-  away('Asia-Pacific', w(String.raw`apac|asia|india|noida|gurugram|gurgaon|bangalore|bengaluru|hyderabad|pune|mumbai|chennai|delhi|philippines|manila|singapore|hong kong|japan|tokyo|china|taiwan|vietnam|thailand|bangkok|chiang mai|malaysia|kuala lumpur|australia|sydney|melbourne|brisbane|perth|nsw|new zealand|auckland`), /, (AU|NZ)\b/),
-  away('Africa', w(String.raw`africa|johannesburg|cape town|durban|pretoria|nigeria|lagos|kenya|nairobi|egypt|cairo|morocco|abidjan|ivoire`)),
-  away('Middle East', w(String.raw`israel|tel aviv|dubai|abu dhabi|uae|united arab emirates|saudi|qatar|doha`)),
+  away('Latin America', w(String.raw`latam|latin america|mexico|colombia|medell[ií]n|bogot[aá]|argentina|buenos aires|brazil|brasil|s[aã]o pa[uo]lo|rio de janeiro|peru|lima|chile|santiago|uruguay|montevideo|costa rica|panama|bermuda|bahamas|cayman islands|tijuana|aguascalientes`)),
+  away('Asia-Pacific', w(String.raw`apac|asia|india|indonesia|jakarta|korea|seoul|pakistan|islamabad|karachi|lahore|kazakhstan|almaty|bangladesh|dhaka|sri lanka|noida|gurugram|gurgaon|bangalore|bengaluru|hyderabad|pune|mumbai|chennai|delhi|philippines|manila|singapore|hong kong|japan|tokyo|china|taiwan|vietnam|thailand|bangkok|chiang mai|malaysia|kuala lumpur|australia|sydney|melbourne|brisbane|perth|nsw|new zealand|auckland`), /, (AU|NZ)\b/),
+  away('Africa', w(String.raw`africa|johannesburg|cape town|durban|pretoria|nigeria|lagos|kenya|nairobi|egypt|cairo|morocco|casablanca|abidjan|ivoire|mauritius|seychelles|ghana|accra|uganda|tanzania`)),
+  away('Middle East', w(String.raw`israel|tel aviv|dubai|abu dhabi|uae|united arab emirates|saudi|qatar|doha|bahrain|kuwait|jordan`)),
 ];
 
 const REMOTE = w(String.raw`remote|anywhere|work from home|home[- ]based|distributed`);
@@ -98,12 +101,15 @@ export const STALE_AFTER_DAYS = 7;
  * source still collected (a switched-off source's jobs would never close),
  * not stale, and not folded into another posting of the same role
  * (`groupedInto`; pass `grouped: true` to keep those, e.g. to redirect them).
+ * iGaming employers only: pass `allSectors: true` where the compliance jobs of
+ * fintech and crypto employers belong too (see sectors.ts).
  * Constants only, no input.
  */
-export function shownSql(alias = 'j', opts: { grouped?: boolean } = {}): string {
+export function shownSql(alias = 'j', opts: { grouped?: boolean; allSectors?: boolean } = {}): string {
   return `${alias}.hidden = false AND ${alias}.region NOT IN (${OUTSIDE_EUROPE.map((r) => `'${r}'`).join(', ')})`
     + ` AND EXISTS (SELECT 1 FROM sources src WHERE src.id = ${alias}.sourceId AND src.enabled = true)`
     + ` AND (${alias}.removedAt IS NOT NULL OR ${alias}.lastSeenAt > now() - interval '${STALE_AFTER_DAYS} days')`
+    + (opts.allSectors ? '' : ` AND NOT EXISTS (SELECT 1 FROM companies seg WHERE seg.id = ${alias}.companyId AND seg.segment IN (${OUTSIDE_IGAMING.map((s) => `'${s}'`).join(', ')}))`)
     + (opts.grouped ? '' : ` AND ${alias}.groupedInto IS NULL`);
 }
 

@@ -9,13 +9,13 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-/** An iGaming employer on the watchlist. */
+/** An employer on the watchlist: iGaming, or fintech/crypto for its compliance jobs only (pipeline/sectors.ts). */
 @Entity('companies')
 export class Company {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column({ type: 'text' }) name: string;
   @Index({ unique: true }) @Column({ type: 'text' }) slug: string;
-  /** operator | supplier | platform | affiliate | payments | other */
+  /** operator | supplier | platform | affiliate | payments | recruiter | fintech | crypto | other */
   @Column({ type: 'text', default: 'other' }) segment: string;
   @Column({ type: 'text', array: true, default: '{}' }) hubs: string[];
   /** Website domain (no scheme), used to find the company's logo. Null shows initials. */

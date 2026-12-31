@@ -6,6 +6,7 @@ import { Company, Job, JobEvent, Signup, Source } from '../entities/index.js';
 import { jobPath } from '../site/seo.js';
 import { dateKind, displayStatus, historyEntry, httpUrl, jobAge, linkedinState, maltaMidnight, MIXED_ORDER_SQL, mixedOrderParams, OLD_AFTER_DAYS, STATUS_WINDOW_DAYS, type HistoryEntry, type JobAge } from './jobs.logic.js';
 import { joinLocations, shownSql } from '../pipeline/location.js';
+import { complianceSql, isIgaming } from '../pipeline/sectors.js';
 import { FILTER_EXCLUDED_LANGUAGES } from '../pipeline/languages.js';
 import { hiringActivity, HIRING_WINDOW_DAYS, type HiringActivity } from './hiring.js';
 
@@ -33,6 +34,8 @@ export interface JobQuery {
   prefer?: string;
   /** Include families left out of the default view (company pages show everything). */
   allFamilies?: boolean;
+  /** Compliance roles only, at every employer we watch: iGaming, fintech and crypto (/compliance-jobs). */
+  compliance?: boolean;
   offset: number;
   limit: number;
 }
@@ -77,6 +80,8 @@ export interface JobDetail extends JobCard {
   externalId: string;
   companyDomain: string | null;
   viaRecruiter?: boolean;
+  /** False for a fintech or crypto employer: it has only compliance jobs here. */
+  igaming?: boolean;
   history: HistoryEntry[];
 }
 
@@ -101,7 +106,9 @@ export class JobsService {
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j', 'c.name', 'c.slug', 'c.domain'])
-      .where(`j.removedAt IS NULL AND ${shownSql()}`);
+      // One employer's list, and the compliance list, are not limited to iGaming.
+      .where(`j.removedAt IS NULL AND ${shownSql('j', { allSectors: Boolean(query.companyId || query.compliance) })}`);
+    if (query.compliance) qb.andWhere(complianceSql());
     if (query.q) {
       const q = `%${likeLiteral(query.q)}%`;
       qb.andWhere(new Brackets((w) => {
@@ -111,7 +118,7 @@ export class JobsService {
     if (query.family && query.family !== 'All') qb.andWhere('j.family = :family', { family: query.family });
     // Betting-shop and venue roles outnumber everything else at some operators;
     // they stay one pill away instead of filling the default view.
-    else if (!query.q && !query.allFamilies) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES });
+    else if (!query.q && !query.allFamilies && !query.compliance) qb.andWhere('j.family NOT IN (:...hidden)', { hidden: DEFAULT_HIDDEN_FAMILIES });
     if (query.levels?.length) qb.andWhere('j.level IN (:...levels)', { levels: query.levels });
     if (query.regions?.length) qb.andWhere('j.region IN (:...regions)', { regions: query.regions });
     if (query.languages?.length) qb.andWhere('j.languages && CAST(:languages AS text[])', { languages: query.languages });
@@ -177,7 +184,7 @@ export class JobsService {
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j', 'c.name', 'c.slug', 'c.domain', 'c.segment'])
-      .where(`j.id = :id AND ${shownSql()}`, { id })
+      .where(`j.id = :id AND ${shownSql('j', { allSectors: true })}`, { id })
       .getRawAndEntities();
     const job = row.entities[0];
     if (!job) return null;
@@ -192,6 +199,7 @@ export class JobsService {
       removedAt: job.removedAt?.toISOString() ?? null,
       externalId: job.externalId,
       viaRecruiter: row.raw[0]?.c_segment === 'recruiter',
+      igaming: isIgaming(row.raw[0]?.c_segment ?? ''),
       companyDomain: (row.raw[0] as CompanyRaw | undefined)?.c_domain ?? null,
       history: events.map((e) => historyEntry(e.type, e.at, e.changes)),
     };
@@ -277,7 +285,7 @@ export class JobsService {
   async hiringActivityBySlug(slug: string, now = new Date()): Promise<{ company: string; slug: string; activity: HiringActivity | null } | null> {
     const company = await this.db.getRepository(Company).findOne({ where: { slug }, select: { id: true, name: true, slug: true, segment: true } });
     if (!company) return null;
-    return { company: company.name, slug: company.slug, activity: company.segment === 'recruiter' ? null : await this.hiringActivity(company.id, now) };
+    return { company: company.name, slug: company.slug, activity: company.segment === 'recruiter' || !isIgaming(company.segment) ? null : await this.hiringActivity(company.id, now) };
   }
 
   /** Events since a moment, for the agency MCP and the daily email. */

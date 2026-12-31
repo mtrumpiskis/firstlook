@@ -22,6 +22,7 @@ Jobs come straight from employers' applicant-tracking feeds (Greenhouse, Lever, 
 ## Pages
 
 - [Search all jobs](${SITE_URL}/): the live feed, newest first
+- [Compliance and AML jobs](${SITE_URL}/compliance-jobs): compliance, AML, KYC and financial-crime roles in Europe at iGaming, fintech, payments and crypto employers
 - [iGaming jobs by location and role](${SITE_URL}/igaming-jobs): landing pages per country and role family, e.g. ${SITE_URL}/igaming-jobs/malta
 - [About firstlook](${SITE_URL}/about): where the jobs come from, and the MCP server
 - [Sitemap](${SITE_URL}/sitemap.xml): every job, company and landing page
