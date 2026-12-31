@@ -1,5 +1,5 @@
-# Production on the Raspberry Pi (arm64): app + Postgres + a backup before each deploy +
-# autoheal, and an optional Cloudflare Tunnel so nothing is exposed on the
+# Production on the Raspberry Pi (arm64): app + Postgres + autoheal,
+# and an optional Cloudflare Tunnel so nothing is exposed on the
 # home router.
 #   make up                     # app, postgres, autoheal
 #   make up PROFILES=tunnel     # ... plus cloudflared (needs TUNNEL_TOKEN)
@@ -98,9 +98,9 @@ services:
       - backend
 
   # One pg_dump into ./backups (a host bind mount, so losing the database
-  # volume does not take the backup with it), taken by `make db-backup` and at
-  # the start of every `make deploy`. Only the newest dump is kept. Not started
-  # by `up` (profile): `compose run` starts it by name. A dead SSD takes the
+  # volume does not take the backup with it), taken only by `make db-backup`,
+  # which is run by hand when the owner asks (nothing automatic, not even a
+  # deploy). Only the newest dump is kept. Not started by `up` (profile). A dead SSD takes the
   # database and the backup together. Restore with `make db-restore FILE=...`.
   db-backup:
     # Same image as postgres: pg_dump must be at least as new as the server.
