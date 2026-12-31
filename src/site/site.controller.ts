@@ -10,8 +10,9 @@ import {
   hubPage, itemListData, jobPage, listPage,
   type Crumb, type LinkItem,
 } from './render.js';
+import { isComplianceRole, isIgaming } from '../pipeline/sectors.js';
 import {
-  companyPath, familyBySlug, familyFacet, FAMILY_FACETS, idPrefixFromSlug, jobPosting, landingHeading, landingPath,
+  companyPath, COMPLIANCE_HEADING, COMPLIANCE_PATH, familyBySlug, familyFacet, FAMILY_FACETS, idPrefixFromSlug, jobPosting, landingHeading, landingPath,
   MIN_COMBO_JOBS, regionBySlug, regionFacet, regionPhrase, REGION_FACETS, SITE_URL, truncate, type Facet,
 } from './seo.js';
 import { notFoundHtml } from './not-found.filter.js';
@@ -101,22 +102,27 @@ export class SiteController {
     const region = regionFacet(job.region);
     const family = familyFacet(job.family);
     const combo = family && region && total(counts, family.value, region.value) >= MIN_COMBO_JOBS;
-    const crumbs: Crumb[] = [{ label: 'Home', href: '/' }, { label: 'iGaming jobs', href: '/igaming-jobs' }];
-    if (region) crumbs.push({ label: region.label, href: landingPath(undefined, region) });
-    if (family) crumbs.push({ label: family.label, href: combo ? landingPath(family, region) : landingPath(family) });
+    // A fintech or crypto employer's job belongs to the compliance list, not to the iGaming pages.
+    const igaming = job.igaming !== false;
+    const complianceLink: LinkItem = { label: COMPLIANCE_HEADING, href: COMPLIANCE_PATH };
+    const companyJobs = igaming ? `All ${job.company} jobs` : `All ${job.company} compliance jobs`;
+    const crumbs: Crumb[] = [{ label: 'Home', href: '/' }, igaming ? { label: 'iGaming jobs', href: '/igaming-jobs' } : { label: 'Compliance jobs', href: COMPLIANCE_PATH }];
+    if (igaming && region) crumbs.push({ label: region.label, href: landingPath(undefined, region) });
+    if (igaming && family) crumbs.push({ label: family.label, href: combo ? landingPath(family, region) : landingPath(family) });
     crumbs.push({ label: job.title });
 
     const facetLinks: LinkItem[] = [];
-    if (combo) facetLinks.push({ label: landingHeading(family, region), href: landingPath(family, region) });
-    if (family) facetLinks.push({ label: landingHeading(family), href: landingPath(family) });
-    if (region) facetLinks.push({ label: landingHeading(undefined, region), href: landingPath(undefined, region) });
-    facetLinks.push({ label: `All ${job.company} jobs`, href: companyPath(job.companySlug) });
+    if (!igaming || isComplianceRole(job.title)) facetLinks.push(complianceLink);
+    if (igaming && combo) facetLinks.push({ label: landingHeading(family, region), href: landingPath(family, region) });
+    if (igaming && family) facetLinks.push({ label: landingHeading(family), href: landingPath(family) });
+    if (igaming && region) facetLinks.push({ label: landingHeading(undefined, region), href: landingPath(undefined, region) });
+    facetLinks.push({ label: companyJobs, href: companyPath(job.companySlug) });
 
     const sameCompany = (await this.jobs.search({ companyId: found.companyId, allFamilies: true, offset: 0, limit: RELATED + 1 })).jobs.filter((j) => j.id !== job.id).slice(0, RELATED);
     const similar = (await this.jobs.search({
-      family: family?.value, regions: region ? [region.value] : undefined, offset: 0, limit: RELATED + 8,
+      ...(igaming ? { family: family?.value } : { compliance: true }), regions: region ? [region.value] : undefined, offset: 0, limit: RELATED + 8,
     })).jobs.filter((j) => j.id !== job.id && !sameCompany.some((s) => s.id === j.id)).slice(0, RELATED);
-    const similarLink = family || region ? { label: 'See all', href: combo ? landingPath(family, region) : family ? landingPath(family) : landingPath(undefined, region) } : null;
+    const similarLink = !igaming ? { label: 'See all', href: COMPLIANCE_PATH } : family || region ? { label: 'See all', href: combo ? landingPath(family, region) : family ? landingPath(family) : landingPath(undefined, region) } : null;
 
     const place = job.location ? ` · ${truncate(job.location, 32)}` : '';
     // Descriptions usually open with company boilerplate, so without an AI
@@ -150,6 +156,7 @@ export class SiteController {
       similar,
       similarLink,
       facetLinks,
+      companyJobs,
       meta: {
         title: `${job.title} at ${job.company}${place} | firstlook`,
         description: truncate(metaDescription, 160),
@@ -170,7 +177,7 @@ export class SiteController {
     const families = FAMILY_FACETS.map((f) => ({ label: f.label, href: landingPath(f), count: total(counts, f.value) })).filter((l) => l.count > 0).sort((a, b) => b.count - a.count);
     const combos = FAMILY_FACETS.flatMap((f) => REGION_FACETS.map((r) => ({ label: landingHeading(f, r), href: landingPath(f, r), count: total(counts, f.value, r.value) })))
       .filter((l) => l.count >= MIN_COMBO_JOBS).sort((a, b) => b.count - a.count);
-    const employers = companies.filter((c) => c.count > 0).sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ label: c.name, href: companyPath(c.slug), count: c.count }));
+    const employers = companies.filter((c) => c.count > 0 && isIgaming(c.segment)).sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ label: c.name, href: companyPath(c.slug), count: c.count }));
     sendHtml(res, 200, hubPage({
       meta: {
         title: 'Browse iGaming Jobs by Location, Role and Employer | firstlook',
@@ -267,6 +274,42 @@ export class SiteController {
     }));
   }
 
+  /** Compliance roles across sectors: iGaming plus the fintech and crypto employers followed only for these. */
+  @Get('compliance-jobs')
+  async compliance(@Query('page') rawPage: unknown, @Res() res: Response) {
+    const page = pageNumber(rawPage);
+    if (!page) return this.notFound(res, COMPLIANCE_PATH);
+    const result = await this.jobs.search({ compliance: true, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE });
+    if (page > 1 && !result.jobs.length) return this.notFound(res, `${COMPLIANCE_PATH}?page=${page}`);
+    const employers = await this.site.complianceCompanies();
+    const counts = await this.site.facetCounts();
+    const family = familyBySlug('compliance')!;
+    const hiring = employers.length ? ` Hiring most right now: ${employers.slice(0, 5).map((c) => `${c.name} (${c.count})`).join(', ')}.` : '';
+    sendHtml(res, 200, listPage({
+      meta: {
+        title: `${COMPLIANCE_HEADING} · ${n(result.matching)} Open${page > 1 ? ` · Page ${page}` : ''} | firstlook`,
+        description: truncate(`${n(result.matching)} open compliance, AML, KYC and financial-crime jobs in Europe at iGaming, fintech, payments and crypto employers, updated every hour.${hiring}`, 160),
+        path: page === 1 ? COMPLIANCE_PATH : `${COMPLIANCE_PATH}?page=${page}`,
+        noindex: result.matching === 0,
+        structured: result.jobs.length ? [itemListData(result.jobs, (page - 1) * PAGE_SIZE)] : [],
+      },
+      crumbs: [{ label: 'Home', href: '/' }, { label: 'Compliance jobs' }],
+      heading: COMPLIANCE_HEADING,
+      intro: `${n(result.matching)} open compliance, AML, KYC, sanctions and financial-crime jobs at ${n(employers.length)} employers in iGaming, fintech, payments and crypto, collected every hour from the employers' own career pages.${hiring}`,
+      jobs: result.jobs,
+      matching: result.matching,
+      page,
+      pageSize: PAGE_SIZE,
+      basePath: COMPLIANCE_PATH,
+      linkGroups: [
+        { title: 'Employers hiring for compliance', links: employers.map((c) => ({ label: c.name, href: companyPath(c.slug), count: c.count })) },
+        { title: 'iGaming compliance jobs by location', links: REGION_FACETS.map((r) => ({ label: r.label, href: landingPath(family, r), count: total(counts, family.value, r.value) })).filter((l) => l.count >= MIN_COMBO_JOBS).sort((a, b) => b.count - a.count) },
+      ],
+      // The daily email covers iGaming employers only, so it must not promise the rest.
+      signup: { family: family.value, text: 'Get new iGaming compliance jobs by email, once a day.' },
+    }));
+  }
+
   @Get('companies/:slug')
   async company(@Param('slug') slug: string, @Query('page') rawPage: unknown, @Res() res: Response) {
     const page = pageNumber(rawPage);
@@ -277,17 +320,21 @@ export class SiteController {
     const result = await this.jobs.search({ companyId: company.id, allFamilies: true, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE });
     if (page > 1 && !result.jobs.length) return this.notFound(res, `${basePath}?page=${page}`);
     const regions = await this.site.companyRegions(company.id);
-    const activity = page === 1 && company.segment !== 'recruiter' ? await this.jobs.hiringActivity(company.id) : null;
+    // Of an employer outside iGaming we hold only the compliance jobs, so its page says so and claims nothing about the rest.
+    const igaming = isIgaming(company.segment);
+    const activity = page === 1 && igaming && company.segment !== 'recruiter' ? await this.jobs.hiringActivity(company.id) : null;
     const spread = regions.slice(0, 4).map((r) => `${n(r.count)} ${r.region === 'Remote' ? 'remote' : r.region === 'Other' ? 'elsewhere' : `in ${r.region}`}`).join(', ');
-    const intro = result.matching
+    const intro = !igaming
+      ? `${company.name} has ${n(result.matching)} open compliance ${result.matching === 1 ? 'job' : 'jobs'} in Europe${spread ? ` (${spread})` : ''}. We read ${company.name}'s own careers page every hour and list only its compliance, AML and financial-crime roles.`
+      : result.matching
       ? `${company.name} has ${n(result.matching)} open ${result.matching === 1 ? 'job' : 'jobs'}${spread ? ` (${spread})` : ''}. We read ${company.name}'s own careers page every hour, so new roles appear here soon after they are published.`
       : `${company.name} has no open jobs right now. We check its careers page every hour; new roles will appear here.`;
     const peers = companies.filter((c) => c.id !== company.id && c.count > 0 && c.segment === company.segment).slice(0, 15);
     const path = page === 1 ? basePath : `${basePath}?page=${page}`;
-    const crumbs: Crumb[] = [{ label: 'Home', href: '/' }, { label: 'iGaming jobs', href: '/igaming-jobs' }, { label: company.name }];
+    const crumbs: Crumb[] = [{ label: 'Home', href: '/' }, igaming ? { label: 'iGaming jobs', href: '/igaming-jobs' } : { label: 'Compliance jobs', href: COMPLIANCE_PATH }, { label: company.name }];
     sendHtml(res, 200, listPage({
       meta: {
-        title: `${company.name} Jobs · ${n(result.matching)} Open Roles${page > 1 ? ` · Page ${page}` : ''} | firstlook`,
+        title: `${company.name} ${igaming ? 'Jobs' : 'Compliance Jobs'} · ${n(result.matching)} Open Roles${page > 1 ? ` · Page ${page}` : ''} | firstlook`,
         description: truncate(intro, 160),
         path,
         noindex: result.matching === 0,
@@ -297,7 +344,7 @@ export class SiteController {
         ],
       },
       crumbs,
-      heading: `${company.name} jobs`,
+      heading: `${company.name} ${igaming ? 'jobs' : 'compliance jobs'}`,
       intro,
       jobs: result.jobs,
       matching: result.matching,
@@ -307,7 +354,8 @@ export class SiteController {
       hiring: activity ? { company: company.name, activity } : undefined,
       linkGroups: [
         { title: 'Similar employers', links: peers.map((c) => ({ label: c.name, href: companyPath(c.slug), count: c.count })) },
-        { title: 'Browse by location', links: REGION_FACETS.filter((r) => regions.some((x) => x.region === r.value)).map((r) => ({ label: r.label, href: landingPath(undefined, r) })) },
+        ...(igaming ? [] : [{ title: 'More', links: [{ label: COMPLIANCE_HEADING, href: COMPLIANCE_PATH }] }]),
+        { title: igaming ? 'Browse by location' : 'iGaming jobs by location', links: REGION_FACETS.filter((r) => regions.some((x) => x.region === r.value)).map((r) => ({ label: r.label, href: landingPath(undefined, r) })) },
       ],
     }));
   }
@@ -342,7 +390,7 @@ export class SiteController {
       }
     }
     return sitemapXml({
-      static: ['/', '/about', '/igaming-jobs'],
+      static: ['/', '/about', '/igaming-jobs', COMPLIANCE_PATH],
       landings,
       companies: companies.filter((c) => c.count > 0).map((c) => ({ path: companyPath(c.slug), lastmod: c.newest })),
       jobs,

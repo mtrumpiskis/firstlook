@@ -4,6 +4,19 @@ The seed list is `src/watchlist/watchlist.ts`. This page records what the
 18 Nov 2026 sweep found that is *not* in it yet, so the next agent doesn't
 repeat it.
 
+## Fintech and crypto, for compliance jobs only (31 Dec 2026)
+
+~125 fintech, payments and crypto names were probed on Greenhouse, Lever,
+Ashby, SmartRecruiters, Recruitee, Teamtailor and Personio. The 46 with an open
+compliance role in Europe are in the watchlist (segments `fintech`, `crypto`);
+Trustly and OpenPayd already were, as iGaming payment providers. Boards that
+work but had no such role that day: Bitpanda, Bitvavo, ClearBank, Circle,
+Chainalysis, ComplyAdvantage, Elliptic, Fireblocks, Freetrade, Funding Circle,
+FXPro, Moneybox, myPOS, Northmill, OakNorth, Paddle, Payoneer, PPRO, Sumsub,
+Thunes, Trade Republic, TrueLayer, XM, Younited. No board found by slug:
+Revolut, Klarna, Starling, eToro, Bitstamp, Nexo.
+Wrong boards: Ashby `lunar` (US health), Ashby `swan` (US defence).
+
 ## How new boards were found
 
 - Slug probe: ~1,000 guesses (company names and variants) against every

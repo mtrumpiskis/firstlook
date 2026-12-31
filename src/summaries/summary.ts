@@ -16,7 +16,7 @@ export const jobSummarySchema = z.object({
 
 export type JobSummaryContent = z.infer<typeof jobSummarySchema>;
 
-export const SUMMARY_INSTRUCTIONS = `You summarise iGaming job ads for job seekers on a job board.
+export const SUMMARY_INSTRUCTIONS = `You summarise job ads for job seekers on a job board.
 
 Write in English, whatever the language of the ad. Use only facts stated in the ad: never guess pay, benefits, languages, work arrangement or employment type. Leave a field empty or null when the ad does not say, and never write that something is "not stated".
 

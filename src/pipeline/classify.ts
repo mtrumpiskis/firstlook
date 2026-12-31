@@ -4,6 +4,8 @@
 // ones (Payments before Tech, so "Payments Engineer" is Payments; People
 // before Marketing, so "Talent Acquisition" is not marketing).
 
+import { COMPLIANCE_TITLE } from './sectors.js';
+
 export const FAMILIES = [
   'Payments',
   'Compliance',
@@ -27,8 +29,10 @@ export const LEVELS = ['Junior', 'Mid', 'Senior', 'Lead'] as const;
 export type Level = (typeof LEVELS)[number];
 
 const FAMILY_RULES: [Family, RegExp][] = [
+  // Before Payments and Finance: "Payments Compliance Manager" and "Financial Crime Analyst" are compliance.
+  ['Compliance', COMPLIANCE_TITLE],
   ['Payments', /\b(payments?|psp|fraud|chargebacks?|cashier|acquiring|treasury ops|banking ops)\b/i],
-  ['Compliance', /\b(compliance|aml|mlro|kyc|cdd|edd|regulatory|responsible gaming|responsible gambling|safer gambling|legal|counsel|licen[cs]ing|data protection|dpo|risk (officer|manager|analyst)|governance|audit)\b/i],
+  ['Compliance', /\b(responsible gaming|responsible gambling|safer gambling|legal|counsel|licen[cs]ing|data protection|dpo|risk (officer|manager|analyst)|governance|audit)\b/i],
   ['CRM', /\b(crm|retention|vip|player value|lifecycle|loyalty|engagement manager|reactivation|player relations)\b/i],
   ['Trading', /\b(trader|trading|odds|pricing|sportsbook|bookmaker|quant|risk & trading|market maker|in-?play)\b/i],
   // Live-casino studios: presenters, dealers, shufflers (titles come in many languages).

@@ -12,6 +12,7 @@ import type { Fetcher, RawJob } from '../collect/types.js';
 import { Company, Job, JobEvent, JobSummary, JobVersion, Snapshot, Source } from '../entities/index.js';
 import { classifyFamily, classifyLevel, isGenericPosting } from './classify.js';
 import { diffJobs, isCollectable, mergeDuplicates, openSinceFor, removalsLookSafe, TRACKED_FIELDS, type FetchedJob, type JobFields } from './diff.js';
+import { isComplianceRole, isIgaming } from './sectors.js';
 import { fingerprint, groupDuplicates, regionFor, shownSql, STALE_AFTER_DAYS } from './location.js';
 
 export interface SourceRunResult {
@@ -77,7 +78,7 @@ export class PipelineService {
     const queue = [...sources];
     const worker = async () => {
       for (let s = queue.shift(); s; s = queue.shift()) {
-        results.push(await this.runSource(s, companies.get(s.companyId)?.name ?? '?'));
+        results.push(await this.runSource(s, companies.get(s.companyId)?.name ?? '?', !isIgaming(companies.get(s.companyId)?.segment ?? '')));
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
@@ -193,7 +194,7 @@ export class PipelineService {
     const open = await this.db
       .createQueryBuilder(Job, 'j')
       .select(['j.id', 'j.companyId', 'j.title', 'j.region', 'j.department', 'j.firstSeenAt', 'j.groupedInto'])
-      .where(`j.removedAt IS NULL AND ${shownSql('j', { grouped: true })}`)
+      .where(`j.removedAt IS NULL AND ${shownSql('j', { grouped: true, allSectors: true })}`)
       .getMany();
     const next = groupDuplicates(open);
     const repo = this.db.getRepository(Job);
@@ -213,7 +214,8 @@ export class PipelineService {
     return folded;
   }
 
-  async runSource(source: Source, companyName: string): Promise<SourceRunResult> {
+  /** `complianceOnly`: an employer outside iGaming, of which only the compliance jobs are kept (sectors.ts). */
+  async runSource(source: Source, companyName: string, complianceOnly = false): Promise<SourceRunResult> {
     const result: SourceRunResult = {
       sourceId: source.id, company: companyName, kind: source.kind, ok: false,
       fetched: 0, created: 0, changed: 0, reposted: 0, removed: 0,
@@ -222,11 +224,14 @@ export class PipelineService {
     const adapter = ADAPTERS[source.kind];
     try {
       if (!adapter) throw new Error(`No adapter for kind "${source.kind}"`);
-      const { body, jobs } = await adapter.fetch(source.key, (adapter.proxied && this.proxiedFetcher) || (adapter.chrome ? this.chromeFetcher : this.fetcher));
+      const read = await adapter.fetch(source.key, (adapter.proxied && this.proxiedFetcher) || (adapter.chrome ? this.chromeFetcher : this.fetcher));
+      // The rest of such a board is not ours to archive: a big fintech's changes every hour.
+      const jobs = complianceOnly ? read.jobs.filter((j) => isComplianceRole(j.title)) : read.jobs;
+      const body = complianceOnly ? JSON.stringify(jobs) : read.body;
       result.fetched = jobs.length;
       await this.db.transaction(async (tx) => {
         await this.saveSnapshot(tx, source.id, body, jobs.length, now);
-        Object.assign(result, await this.applyJobs(tx, source, jobs, now));
+        Object.assign(result, await this.applyJobs(tx, source, jobs, now, complianceOnly ? read.jobs.length > 0 : undefined));
         await tx.update(Source, source.id, {
           lastRunAt: now, lastOkAt: now, lastJobCount: jobs.length, lastError: null, consecutiveFailures: 0,
         });
@@ -253,7 +258,8 @@ export class PipelineService {
     await tx.insert(Snapshot, { sourceId, fetchedAt: now, contentHash, body: gzipSync(body), jobCount });
   }
 
-  private async applyJobs(tx: EntityManager, source: Source, raw: RawJob[], now: Date) {
+  /** `boardOk`: for a filtered board, whether the whole board came back; few matches prove nothing. */
+  private async applyJobs(tx: EntityManager, source: Source, raw: RawJob[], now: Date, boardOk?: boolean) {
     const counts = { created: 0, changed: 0, reposted: 0, removed: 0 };
     const held = await tx.find(Job, { where: { sourceId: source.id } });
     const heldByExternal = new Map(held.map((h) => [h.externalId, h]));
@@ -272,7 +278,7 @@ export class PipelineService {
     const diff = diffJobs(
       held.map((h) => ({ id: h.id, externalId: h.externalId, removedAt: h.removedAt, fields: fieldsOfJob(h) })),
       fetched,
-      { allowRemovals: removalsLookSafe(previousOpen, fetched.length) },
+      { allowRemovals: boardOk ?? removalsLookSafe(previousOpen, fetched.length) },
     );
     const event = (jobId: string, type: string, changes: Record<string, unknown> | null = null) =>
       tx.insert(JobEvent, { jobId, type, at: now, changes: changes as never });

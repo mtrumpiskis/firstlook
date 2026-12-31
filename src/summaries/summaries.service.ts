@@ -94,7 +94,7 @@ export class SummariesService {
       .innerJoin(JobDescription, 'd', 'd.jobId = j.id AND d.description IS NOT NULL')
       .leftJoin(JobSummary, 'm', 'm.jobId = j.id')
       .select(['j.id AS id', 'j.title AS title', 'j.location AS location', 'j.externalId AS "externalId"', 'j.url AS url', 's.kind AS kind', 's.key AS key', 'c.name AS company'])
-      .where(`j.removedAt IS NULL AND ${shownSql()} AND m.jobId IS NULL`)
+      .where(`j.removedAt IS NULL AND ${shownSql('j', { allSectors: true })} AND m.jobId IS NULL`)
       .orderBy('j.firstSeenAt', 'DESC')
       .limit(limit + this.backfillFailed.size)
       .getRawMany<DescribedJob & { title: string; location: string; company: string }>();

@@ -12,7 +12,7 @@ export interface WatchlistEntry {
   slug: string;
   /** Website domain for the logo. Left out where the site has no usable icon. */
   domain?: string;
-  segment: 'operator' | 'supplier' | 'platform' | 'affiliate' | 'payments' | 'recruiter' | 'other';
+  segment: 'operator' | 'supplier' | 'platform' | 'affiliate' | 'payments' | 'recruiter' | 'fintech' | 'crypto' | 'other';
   hubs: string[];
   sources: { kind: string; key: string }[];
 }
@@ -201,6 +201,53 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Games Global', slug: 'games-global', domain: 'gamesglobal.com', segment: 'supplier', hubs: ['Isle of Man', 'South Africa'], sources: [{ kind: 'hibob', key: 'gamesglobal' }] },
   { name: 'MuchBetter', slug: 'muchbetter', domain: 'muchbetter.com', segment: 'payments', hubs: ['UK'], sources: [{ kind: 'hibob', key: 'muchbetter' }] },
   { name: 'PayRetailers', slug: 'payretailers', domain: 'payretailers.com', segment: 'payments', hubs: ['Spain', 'Bulgaria'], sources: [{ kind: 'hibob', key: 'payretailers' }] },
+  // Outside iGaming: only their compliance jobs are kept, for /compliance-jobs (pipeline/sectors.ts). Boards checked 31 Dec 2026.
+  { name: 'Adyen', slug: 'adyen', domain: 'adyen.com', segment: 'fintech', hubs: ['Netherlands'], sources: [{ kind: 'greenhouse', key: 'adyen' }] },
+  { name: 'Airwallex', slug: 'airwallex', domain: 'airwallex.com', segment: 'fintech', hubs: ['UK', 'Lithuania', 'Netherlands'], sources: [{ kind: 'ashby', key: 'airwallex' }] },
+  { name: 'Anyfin', slug: 'anyfin', domain: 'anyfin.com', segment: 'fintech', hubs: ['Sweden'], sources: [{ kind: 'teamtailor', key: 'anyfin' }] },
+  { name: 'Binance', slug: 'binance', domain: 'binance.com', segment: 'crypto', hubs: ['UK'], sources: [{ kind: 'greenhouse', key: 'binance' }] },
+  { name: 'Blockchain.com', slug: 'blockchain-com', domain: 'blockchain.com', segment: 'crypto', hubs: ['Malta', 'UK'], sources: [{ kind: 'greenhouse', key: 'blockchain' }] },
+  { name: 'bunq', slug: 'bunq', domain: 'bunq.com', segment: 'fintech', hubs: ['Netherlands', 'UK'], sources: [{ kind: 'recruitee', key: 'bunq' }] },
+  { name: 'BVNK', slug: 'bvnk', domain: 'bvnk.com', segment: 'crypto', hubs: ['Malta', 'UK'], sources: [{ kind: 'greenhouse', key: 'bvnk' }] },
+  { name: 'Bybit', slug: 'bybit', domain: 'bybit.com', segment: 'crypto', hubs: ['Austria'], sources: [{ kind: 'greenhouse', key: 'bybit' }] },
+  { name: 'Checkout.com', slug: 'checkout-com', domain: 'checkout.com', segment: 'fintech', hubs: ['UK', 'France'], sources: [{ kind: 'ashby', key: 'checkout.com' }] },
+  { name: 'Coinbase', slug: 'coinbase', domain: 'coinbase.com', segment: 'crypto', hubs: ['Ireland', 'Luxembourg', 'UK'], sources: [{ kind: 'greenhouse', key: 'coinbase' }] },
+  { name: 'Copper', slug: 'copper', domain: 'copper.co', segment: 'crypto', hubs: ['Switzerland', 'UK'], sources: [{ kind: 'greenhouse', key: 'copperco' }] },
+  { name: 'Crypto.com', slug: 'crypto-com', domain: 'crypto.com', segment: 'crypto', hubs: ['Malta', 'Bulgaria', 'UK'], sources: [{ kind: 'lever', key: 'crypto' }] },
+  { name: 'Ebury', slug: 'ebury', domain: 'ebury.com', segment: 'fintech', hubs: ['UK', 'Spain'], sources: [{ kind: 'greenhouse', key: 'ebury' }] },
+  { name: 'Finom', slug: 'finom', domain: 'finom.co', segment: 'fintech', hubs: ['Netherlands'], sources: [{ kind: 'greenhouse', key: 'finom' }] },
+  { name: 'GoCardless', slug: 'gocardless', domain: 'gocardless.com', segment: 'fintech', hubs: ['UK', 'Latvia'], sources: [{ kind: 'greenhouse', key: 'gocardless' }] },
+  { name: 'Griffin', slug: 'griffin', domain: 'griffin.com', segment: 'fintech', hubs: ['UK'], sources: [{ kind: 'ashby', key: 'griffin' }] },
+  { name: 'Keyrock', slug: 'keyrock', domain: 'keyrock.com', segment: 'crypto', hubs: ['Belgium', 'Switzerland'], sources: [{ kind: 'ashby', key: 'keyrock' }] },
+  { name: 'Kraken', slug: 'kraken', domain: 'kraken.com', segment: 'crypto', hubs: ['UK', 'Ireland'], sources: [{ kind: 'ashby', key: 'payward' }, { kind: 'ashby', key: 'kraken.com' }] },
+  { name: 'Lunar', slug: 'lunar', domain: 'lunar.app', segment: 'fintech', hubs: ['Denmark'], sources: [{ kind: 'teamtailor', key: 'lunar' }] },
+  { name: 'Modulr', slug: 'modulr', domain: 'modulrfinance.com', segment: 'fintech', hubs: ['UK'], sources: [{ kind: 'greenhouse', key: 'modulrfinance' }] },
+  { name: 'Mollie', slug: 'mollie', domain: 'mollie.com', segment: 'fintech', hubs: ['Netherlands'], sources: [{ kind: 'ashby', key: 'mollie' }] },
+  { name: 'Monzo', slug: 'monzo', domain: 'monzo.com', segment: 'fintech', hubs: ['UK', 'Ireland'], sources: [{ kind: 'greenhouse', key: 'monzo' }] },
+  { name: 'MoonPay', slug: 'moonpay', domain: 'moonpay.com', segment: 'crypto', hubs: ['Netherlands', 'UK'], sources: [{ kind: 'lever', key: 'moonpay' }] },
+  { name: 'N26', slug: 'n26', domain: 'n26.com', segment: 'fintech', hubs: ['Germany', 'Spain'], sources: [{ kind: 'greenhouse', key: 'n26' }] },
+  { name: 'Nium', slug: 'nium', domain: 'nium.com', segment: 'fintech', hubs: ['UK', 'Lithuania'], sources: [{ kind: 'lever', key: 'nium' }] },
+  { name: 'OKX', slug: 'okx', domain: 'okx.com', segment: 'crypto', hubs: ['Malta', 'UK'], sources: [{ kind: 'greenhouse', key: 'okx' }] },
+  { name: 'Paysend', slug: 'paysend', domain: 'paysend.com', segment: 'fintech', hubs: ['UK', 'Serbia'], sources: [{ kind: 'teamtailor', key: 'paysend' }] },
+  { name: 'Pleo', slug: 'pleo', domain: 'pleo.io', segment: 'fintech', hubs: ['Denmark', 'Spain'], sources: [{ kind: 'ashby', key: 'pleo' }] },
+  { name: 'Qonto', slug: 'qonto', domain: 'qonto.com', segment: 'fintech', hubs: ['France', 'Italy', 'Spain'], sources: [{ kind: 'ashby', key: 'qonto' }] },
+  { name: 'Raisin', slug: 'raisin', domain: 'raisin.com', segment: 'fintech', hubs: ['Germany'], sources: [{ kind: 'greenhouse', key: 'raisin' }] },
+  { name: 'Ripple', slug: 'ripple', domain: 'ripple.com', segment: 'crypto', hubs: ['UK'], sources: [{ kind: 'greenhouse', key: 'ripple' }] },
+  { name: 'Teya', slug: 'teya', domain: 'teya.com', segment: 'fintech', hubs: ['UK'], sources: [{ kind: 'ashby', key: 'teya' }] },
+  { name: 'Satispay', slug: 'satispay', domain: 'satispay.com', segment: 'fintech', hubs: ['Italy', 'Luxembourg', 'Spain'], sources: [{ kind: 'ashby', key: 'satispay' }] },
+  { name: 'Scalable Capital', slug: 'scalable-capital', domain: 'scalable.capital', segment: 'fintech', hubs: ['Germany'], sources: [{ kind: 'smartrecruiters', key: 'scalablegmbh' }] },
+  { name: 'Solaris', slug: 'solaris', domain: 'solarisgroup.com', segment: 'fintech', hubs: ['Germany'], sources: [{ kind: 'greenhouse', key: 'solarisbank' }] },
+  { name: 'Stripe', slug: 'stripe', domain: 'stripe.com', segment: 'fintech', hubs: ['Ireland', 'UK'], sources: [{ kind: 'greenhouse', key: 'stripe' }] },
+  { name: 'SumUp', slug: 'sumup', domain: 'sumup.com', segment: 'fintech', hubs: ['UK', 'Bulgaria'], sources: [{ kind: 'greenhouse', key: 'sumup' }] },
+  { name: 'Tide', slug: 'tide', domain: 'tide.co', segment: 'fintech', hubs: ['Bulgaria', 'UK'], sources: [{ kind: 'greenhouse', key: 'tide' }] },
+  { name: 'Trading 212', slug: 'trading-212', domain: 'trading212.com', segment: 'fintech', hubs: ['UK', 'Cyprus', 'Bulgaria'], sources: [{ kind: 'ashby', key: 'trading212' }] },
+  { name: 'Unlimit', slug: 'unlimit', domain: 'unlimit.com', segment: 'fintech', hubs: ['Cyprus', 'Serbia'], sources: [{ kind: 'lever', key: 'unlimit' }] },
+  { name: 'Vivid Money', slug: 'vivid-money', domain: 'vivid.money', segment: 'fintech', hubs: ['Germany', 'Luxembourg'], sources: [{ kind: 'personio', key: 'vivid' }] },
+  { name: 'Wintermute', slug: 'wintermute', domain: 'wintermute.com', segment: 'crypto', hubs: ['UK'], sources: [{ kind: 'lever', key: 'wintermute-trading' }] },
+  { name: 'Wise', slug: 'wise', domain: 'wise.com', segment: 'fintech', hubs: ['UK', 'Estonia', 'Hungary'], sources: [{ kind: 'smartrecruiters', key: 'wise' }] },
+  { name: 'XTB', slug: 'xtb', domain: 'xtb.com', segment: 'fintech', hubs: ['Poland', 'Lithuania'], sources: [{ kind: 'lever', key: 'eu:xtb' }] },
+  { name: 'Zilch', slug: 'zilch', domain: 'zilch.com', segment: 'fintech', hubs: ['UK'], sources: [{ kind: 'ashby', key: 'zilch' }] },
+  { name: 'Zopa', slug: 'zopa', domain: 'zopa.com', segment: 'fintech', hubs: ['UK'], sources: [{ kind: 'lever', key: 'zopa' }] },
 ];
 
 /**

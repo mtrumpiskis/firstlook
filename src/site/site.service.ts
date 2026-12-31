@@ -5,6 +5,7 @@ import { Company, Job, JobSummary } from '../entities/index.js';
 import type { JobSummaryContent } from '../summaries/summary.js';
 import { jobPath, SHORT_ID_LENGTH } from './seo.js';
 import { shownSql } from '../pipeline/location.js';
+import { complianceSql } from '../pipeline/sectors.js';
 
 export interface FacetCount { family: string; region: string; count: number; newest: Date }
 export interface CompanyCount { id: string; slug: string; name: string; segment: string; count: number; newest: Date | null }
@@ -15,8 +16,9 @@ export interface SitemapJob { id: string; title: string; company: string; lastEv
 export class SiteService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  private open() {
-    return this.db.createQueryBuilder(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql()}`);
+  /** iGaming employers' jobs, or with `allSectors` also the compliance jobs of fintech and crypto employers. */
+  private open(opts: { allSectors?: boolean } = {}) {
+    return this.db.createQueryBuilder(Job, 'j').where(`j.removedAt IS NULL AND ${shownSql('j', opts)}`);
   }
 
   /**
@@ -43,7 +45,7 @@ export class SiteService {
       .createQueryBuilder(Job, 'j')
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j.id AS id', 'j.title AS title', 'j.companyId AS "companyId"', 'j.groupedInto AS "groupedInto"', 'c.name AS company'])
-      .where(`${shownSql('j', { grouped: true })} AND ${where}`, params)
+      .where(`${shownSql('j', { grouped: true, allSectors: true })} AND ${where}`, params)
       .limit(10)
       .getRawMany<{ id: string; title: string; companyId: string; groupedInto: string | null; company: string }>();
   }
@@ -74,7 +76,7 @@ export class SiteService {
   async companies(): Promise<CompanyCount[]> {
     const rows = await this.db
       .createQueryBuilder(Company, 'c')
-      .leftJoin(Job, 'j', `j.companyId = c.id AND j.removedAt IS NULL AND ${shownSql()}`)
+      .leftJoin(Job, 'j', `j.companyId = c.id AND j.removedAt IS NULL AND ${shownSql('j', { allSectors: true })}`)
       .select(['c.id AS id', 'c.slug AS slug', 'c.name AS name', 'c.segment AS segment'])
       .addSelect('COUNT(j.id)::int', 'count')
       .addSelect('MAX(j.firstSeenAt)', 'newest')
@@ -99,9 +101,20 @@ export class SiteService {
     return qb.groupBy('c.id').orderBy('count', 'DESC').addOrderBy('c.name').limit(limit).getRawMany();
   }
 
+  /** Employers with open compliance roles, any sector, most first (/compliance-jobs). */
+  async complianceCompanies(): Promise<{ name: string; slug: string; count: number }[]> {
+    return this.open({ allSectors: true })
+      .andWhere(complianceSql())
+      .innerJoin(Company, 'c', 'c.id = j.companyId')
+      .select(['c.name AS name', 'c.slug AS slug'])
+      .addSelect('COUNT(*)::int', 'count')
+      .groupBy('c.id').orderBy('count', 'DESC').addOrderBy('c.name')
+      .getRawMany();
+  }
+
   /** Open jobs of one company per region. */
   async companyRegions(companyId: string): Promise<{ region: string; count: number }[]> {
-    return this.open()
+    return this.open({ allSectors: true })
       .andWhere('j.companyId = :companyId', { companyId })
       .select('j.region', 'region')
       .addSelect('COUNT(*)::int', 'count')
@@ -116,7 +129,7 @@ export class SiteService {
   }
 
   async sitemapJobs(): Promise<SitemapJob[]> {
-    return this.open()
+    return this.open({ allSectors: true })
       .innerJoin(Company, 'c', 'c.id = j.companyId')
       .select(['j.id AS id', 'j.title AS title', 'c.name AS company', 'j.lastEventAt AS "lastEventAt"'])
       .orderBy('j.firstSeenAt', 'DESC')
