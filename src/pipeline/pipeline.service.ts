@@ -281,25 +281,34 @@ export class PipelineService {
     const heldById = new Map(held.map((h) => [h.id, h]));
     const rawByExternal = new Map(fetched.map((f) => [f.externalId, f.raw]));
 
-    // Recently removed jobs of this company, to spot a role closed and posted
-    // again under a new id.
-    const since = new Date(now.getTime() - REPOST_WINDOW_DAYS * 86_400_000);
-    const recentlyRemoved = diff.created.length
-      ? await tx.find(Job, { where: { companyId: source.companyId, removedAt: MoreThan(since) }, select: { id: true, fingerprint: true, openSince: true } })
-      : [];
-    // A repost inherits the closed role's openSince, so its age does not restart.
-    const removedSince = new Map<string, Date[]>();
-    for (const j of recentlyRemoved) removedSince.set(j.fingerprint, [...(removedSince.get(j.fingerprint) ?? []), j.openSince]);
-
     // A source's first collection is a backfill: those jobs existed before we
     // watched, so they are "imported" (no New badge, not in the change feed's
     // "new" list) and dated from the employer's own posting date.
     const backfill = held.length === 0;
+
+    // Recently removed jobs of this company, to spot a role closed and posted
+    // again under a new id. A backfill also looks at jobs still open on the
+    // company's other boards: an employer that changed hiring system leaves
+    // them there, and the new system dates every role from the move.
+    const since = new Date(now.getTime() - REPOST_WINDOW_DAYS * 86_400_000);
+    const earlier = diff.created.length
+      ? await tx.find(Job, {
+        where: [
+          { companyId: source.companyId, removedAt: MoreThan(since) },
+          ...(backfill ? [{ companyId: source.companyId, removedAt: IsNull() }] : []),
+        ],
+        select: { id: true, fingerprint: true, openSince: true },
+      })
+      : [];
+    // The same role under a new id inherits openSince, so its age does not restart.
+    const earlierSince = new Map<string, Date[]>();
+    for (const j of earlier) earlierSince.set(j.fingerprint, [...(earlierSince.get(j.fingerprint) ?? []), j.openSince]);
+
     for (const c of diff.created) {
       const r = rawByExternal.get(c.externalId)!;
       const region = regionFor(r.location, r.remote);
       const fp = fingerprint(source.companyId, r.title, region);
-      const isRepost = !backfill && removedSince.has(fp);
+      const isRepost = !backfill && earlierSince.has(fp);
       const type = backfill ? 'imported' : isRepost ? 'reposted' : 'created';
       const firstSeenAt = backfill && r.postedAt && r.postedAt < now ? r.postedAt : now;
       const inserted = await tx.insert(Job, {
@@ -308,7 +317,7 @@ export class PipelineService {
         ...feedFields(r),
         family: classifyFamily(r.title, r.department), level: c.fields.level, url: r.url, postedAt: r.postedAt,
         firstSeenAt, lastSeenAt: now, removedAt: null,
-        openSince: openSinceFor(now, r.postedAt, isRepost ? removedSince.get(fp) : []),
+        openSince: openSinceFor(now, r.postedAt, earlierSince.get(fp)),
         lastEventType: type, lastEventAt: now, fingerprint: fp,
       });
       const id = inserted.identifiers[0].id as string;

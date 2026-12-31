@@ -32,7 +32,7 @@ Traps found on the way:
 | ELK Studios | Talentadore | ats.talentadore.com |
 | Betby | Sage HR | talent.sage.hr |
 | Allwyn (group) | Recruitis | allwyn.jobs.recruitis.io |
-| White Hat Gaming | Rippling | ats.rippling.com/whitehatgaming |
+| White Hat Gaming | Rippling | behind a bot check since 18 Dec 2026, see "Source review" |
 | Zimpler | Jobylon | careers.zimpler.com |
 | Xtremepush | Personio (.com) | xtremepush.jobs.personio.com (feed empty on 18 Nov) |
 | Allwyn North America, betPawa | Workable | allwynnorthamerica (1 US job), betpawa (0 jobs on 19 Nov): not added, Europe-only site / empty |
@@ -315,3 +315,35 @@ Traps:
   Recruitee, Personio or Teamtailor; SmartRecruiters `growthleads` is one
   stale 2021 Leicester ad. Switched off via `WRONG_SOURCES`. Re-check before
   re-adding them.
+
+## Source review (31 Dec 2026)
+
+Every enabled source was checked. Four boards were failing:
+
+- **Kaizen Gaming** moved from Greenhouse to HiBob (`kaizengaming`). The old
+  board sat empty from 26 Nov and only turned 404 on 28 Dec: an empty board can
+  be an employer that moved, so check its careers page. HiBob dates every role
+  from the move (19 Nov or later); a first collection therefore inherits
+  `openSince` from the same role on the company's other boards.
+- **Stoiximan** moved from Greenhouse to Workable (`stoiximan`). Its jobs are
+  not on Kaizen's board.
+- **Growe**: Greenhouse `growetalents` and `growe` are closed. Three jobs are
+  listed on growe.com/career, but the site answers scripts with a Cloudflare
+  challenge. Not found on any other supported system. Switched off.
+- **White Hat Gaming**: `ats.rippling.com` (pages and `/api/v2/board`) has
+  answered every script with a Cloudflare challenge since 18 Dec, for all
+  boards. The one job left there on 31 Dec is US-only. Switched off.
+
+No other employer uses the `rippling` adapter now. Rippling also has an API
+without the challenge, `api.rippling.com/platform/api/ats/v1/board/<slug>/jobs`
+(uuid, name, department, workLocation, url; no dates). It works for `betmakers`
+but answers 404 "Job Board not found" for `whitehatgaming`, although that board
+is live, so a 404 there does not prove a board is closed.
+
+We do not try to get past a bot challenge ("Just a moment..."): leave the
+employer out and note it here.
+
+Alive but empty, so left on (feed and careers page both checked): Tom Horn
+Gaming, Medier, ClickOut Media, VGW, Raketech, Vivo Gaming, Paf, Gaming Corps,
+GRID Esports, Signicat (its careers page still links two closed jobs) and
+tombola (feed only: the site blocks us).
