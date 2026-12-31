@@ -37,8 +37,8 @@ export const WATCHLIST: WatchlistEntry[] = [
   { name: 'Playtech', slug: 'playtech', domain: 'playtech.com', segment: 'supplier', hubs: ['Isle of Man', 'Bulgaria', 'Estonia'], sources: [{ kind: 'smartrecruiters', key: 'playtech' }] },
   { name: 'Sportradar', slug: 'sportradar', domain: 'sportradar.com', segment: 'supplier', hubs: ['Malta', 'Germany', 'UK'], sources: [{ kind: 'smartrecruiters', key: 'sportradar' }] },
   { name: 'Genius Sports', slug: 'genius-sports', domain: 'geniussports.com', segment: 'supplier', hubs: ['UK', 'Bulgaria'], sources: [{ kind: 'greenhouse', key: 'geniussports' }] },
-  { name: 'Kaizen Gaming', slug: 'kaizen-gaming', domain: 'kaizengaming.com', segment: 'operator', hubs: ['Greece', 'Bulgaria'], sources: [{ kind: 'greenhouse', key: 'kaizengaming' }] },
-  { name: 'Stoiximan', slug: 'stoiximan', domain: 'stoiximan.gr', segment: 'operator', hubs: ['Greece'], sources: [{ kind: 'greenhouse', key: 'stoiximan' }] },
+  { name: 'Kaizen Gaming', slug: 'kaizen-gaming', domain: 'kaizengaming.com', segment: 'operator', hubs: ['Greece', 'Bulgaria'], sources: [{ kind: 'hibob', key: 'kaizengaming' }] },
+  { name: 'Stoiximan', slug: 'stoiximan', domain: 'stoiximan.gr', segment: 'operator', hubs: ['Greece'], sources: [{ kind: 'workable', key: 'stoiximan' }] },
   { name: 'Rush Street Interactive', slug: 'rush-street-interactive', domain: 'rushstreetinteractive.com', segment: 'operator', hubs: ['North America'], sources: [{ kind: 'greenhouse', key: 'rushstreetinteractive' }] },
   { name: 'Soft2Bet', slug: 'soft2bet', domain: 'soft2bet.com', segment: 'platform', hubs: ['Malta', 'Cyprus'], sources: [{ kind: 'greenhouse', key: 'soft2bet' }] },
   { name: 'Optimove', slug: 'optimove', domain: 'optimove.com', segment: 'platform', hubs: ['UK'], sources: [{ kind: 'greenhouse', key: 'optimove' }] },
@@ -120,7 +120,6 @@ export const WATCHLIST: WatchlistEntry[] = [
   // Added 19 Nov 2026 from the small-ATS sweep (docs/agents/sources.md).
   { name: 'Allwyn (group)', slug: 'allwyn-group', domain: 'allwyn.com', segment: 'operator', hubs: ['Czechia', 'UK', 'Austria'], sources: [{ kind: 'recruitis', key: 'allwyn' }] },
   { name: 'Kwiff', slug: 'kwiff', domain: 'kwiff.com', segment: 'operator', hubs: ['UK', 'Malta'], sources: [{ kind: 'factorial', key: 'kwiff' }] },
-  { name: 'White Hat Gaming', slug: 'white-hat-gaming', domain: 'whitehatgaming.com', segment: 'operator', hubs: ['Malta'], sources: [{ kind: 'rippling', key: 'whitehatgaming' }] },
   { name: 'ELK Studios', slug: 'elk-studios', domain: 'elk-studios.com', segment: 'supplier', hubs: ['Sweden'], sources: [{ kind: 'talentadore', key: 'rR1TqSR' }] },
   { name: 'Zitro', slug: 'zitro', domain: 'zitrogames.com', segment: 'supplier', hubs: ['Spain'], sources: [{ kind: 'workday', key: 'zitrogames.wd103/ZITRO' }] },
   { name: 'Truevo', slug: 'truevo', domain: 'truevo.com', segment: 'payments', hubs: ['Malta'], sources: [{ kind: 'bamboohr', key: 'truevo' }] },
@@ -184,7 +183,6 @@ export const WATCHLIST: WatchlistEntry[] = [
   // Second bigbetjobs.com gap check, 20 Nov 2026. Revpanda (BambooHR `revpanda`) left out: its feed gives no location.
   { name: 'Boosta', slug: 'boosta', domain: 'boosta.biz', segment: 'affiliate', hubs: ['Ukraine', 'Poland'], sources: [{ kind: 'greenhouse', key: 'boosta' }] },
   { name: 'Legend', slug: 'legend', segment: 'affiliate', hubs: ['Slovakia', 'UK', 'Malta'], sources: [{ kind: 'lever', key: 'Legend' }] },
-  { name: 'Growe', slug: 'growe', domain: 'growe.com', segment: 'affiliate', hubs: ['Europe'], sources: [{ kind: 'greenhouse', key: 'growetalents' }] },
   { name: 'BrainRocket', slug: 'brainrocket', domain: 'brainrocket.com', segment: 'platform', hubs: ['Cyprus', 'Poland'], sources: [{ kind: 'greenhouse', key: 'brainrocketltd' }] },
   { name: 'Traffic Label', slug: 'traffic-label', domain: 'trafficlabel.com', segment: 'affiliate', hubs: ['Czechia'], sources: [{ kind: 'teamtailor', key: 'jobs.trafficlabel.com' }] },
   { name: 'North Star Network', slug: 'north-star-network', domain: 'northstarnetwork.com', segment: 'affiliate', hubs: ['North America', 'France'], sources: [{ kind: 'teamtailor', key: 'northstarnetwork-1711439398' }] },
@@ -218,6 +216,10 @@ export const WATCHLIST: WatchlistEntry[] = [
 export const WRONG_SOURCES: { kind: string; key: string; why: string }[] = [
   { kind: 'ashby', key: 'kindred', why: 'Kindred, a US home-swapping startup, not Kindred Group (Unibet)' },
   { kind: 'bamboohr', key: 'growthleads', why: 'board closed: redirects to bamboohr.com since 23 Nov 2026' },
+  { kind: 'greenhouse', key: 'kaizengaming', why: 'moved to HiBob; board empty since 26 Nov 2026, 404 since 28 Dec' },
+  { kind: 'greenhouse', key: 'stoiximan', why: 'moved to Workable; board 404 since 28 Dec 2026' },
+  { kind: 'greenhouse', key: 'growetalents', why: 'board closed on 25 Nov 2026; jobs are only on growe.com, behind a Cloudflare bot check' },
+  { kind: 'rippling', key: 'whitehatgaming', why: 'behind a Cloudflare bot check since 18 Dec 2026; one US-only job on 31 Dec' },
 ];
 
 export const RETIRED_SLUGS: string[] = [
