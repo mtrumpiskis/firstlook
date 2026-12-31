@@ -61,6 +61,15 @@ export class SiteService {
     return rows.map((r) => ({ ...r, newest: new Date(r.newest) }));
   }
 
+  /** Open jobs on the whole site and how many employers they are at (the home page's counts). */
+  async totals(): Promise<{ openJobs: number; companies: number }> {
+    const row = await this.open()
+      .select('COUNT(*)::int', 'openJobs')
+      .addSelect('COUNT(DISTINCT j.companyId)::int', 'companies')
+      .getRawOne<{ openJobs: number; companies: number }>();
+    return row ?? { openJobs: 0, companies: 0 };
+  }
+
   /** Every watched company with its open-job count (zero included), biggest first. */
   async companies(): Promise<CompanyCount[]> {
     const rows = await this.db
