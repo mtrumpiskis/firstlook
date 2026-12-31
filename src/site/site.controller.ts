@@ -1,7 +1,11 @@
-import { Controller, Get, Logger, Param, Query, Res } from '@nestjs/common';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Controller, Get, Headers, Logger, Param, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { DEFAULT_HIDDEN_FAMILIES, JobsService } from '../jobs/jobs.service.js';
+import { regionForCountry } from '../pipeline/location.js';
 import { DescriptionsService } from '../summaries/descriptions.service.js';
+import { homeHtml } from './home.js';
 import {
   hubPage, itemListData, jobPage, listPage,
   type Crumb, type LinkItem,
@@ -15,6 +19,7 @@ import { SiteService, type FacetCount } from './site.service.js';
 import { sitemapXml } from './sitemap.js';
 
 const PAGE_SIZE = 48;
+const HOME_FILE = join(import.meta.dirname, '..', '..', 'public', 'index.html');
 const RELATED = 6;
 const SITEMAP_TTL_MS = 15 * 60_000;
 const n = (v: number) => v.toLocaleString('en-GB');
@@ -38,7 +43,7 @@ export function total(counts: FacetCount[], family?: string, region?: string): n
 }
 
 /**
- * The server-rendered pages search engines index: one per job, landing pages
+ * The server-rendered pages search engines index: the home page, one per job, landing pages
  * per location and role family (and the busy combinations), one per company,
  * a hub linking them all, and the sitemap.
  */
@@ -53,6 +58,27 @@ export class SiteController {
     private readonly jobs: JobsService,
     private readonly descriptions: DescriptionsService,
   ) {}
+
+  /**
+   * The home page with the newest jobs already in it: the same list, in the
+   * same order, as the page's own first call to /api/jobs. If the jobs cannot
+   * be read the plain page is sent and the browser tries by itself.
+   */
+  @Get()
+  async home(@Res() res: Response, @Headers('cf-ipcountry') country?: string) {
+    let html = await readFile(HOME_FILE, 'utf8');
+    try {
+      const [{ jobs }, totals] = await Promise.all([
+        this.jobs.search({ prefer: regionForCountry(country) ?? undefined, offset: 0, limit: PAGE_SIZE }),
+        this.site.totals(),
+      ]);
+      html = homeHtml(html, { jobs, ...totals });
+    } catch (err) {
+      this.logger.warn(`Home page sent without jobs: ${(err as Error).message}`);
+    }
+    // The order depends on the visitor's country, so shared caches must not keep it.
+    res.type('html').set('cache-control', 'private, max-age=60').send(html);
+  }
 
   @Get('jobs/:slug')
   async job(@Param('slug') slug: string, @Res() res: Response) {

@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { JobCard } from '../jobs/jobs.service.js';
+import { homeHtml } from './home.js';
 import { agoText, descriptionBody, jobCard, jobPage, listPage, signupHref, signupPhrase } from './render.js';
 import {
   descriptionHtml, familyBySlug, idPrefixFromSlug, jobPath, jobPosting, jsonLd, landingHeading, landingPath, regionBySlug, slugify, truncate,
@@ -103,6 +105,19 @@ describe('render', () => {
     expect(html).toContain('Analyst &lt;img src=x onerror=alert(1)&gt;');
     expect(html).toContain('Acme &amp; Co');
     expect(html).toContain('href="/jobs/acme-x-3f2a9c1e"');
+  });
+
+  it('writes the jobs and counts into the real home page', () => {
+    const page = readFileSync('public/index.html', 'utf8');
+    const html = homeHtml(page, { jobs: [card({ title: 'Win $& and $1 <b>' }), card({ path: '/jobs/acme-y-b' })], openJobs: 2141, companies: 152 }, now);
+    expect(html).toContain('<p class="sub" id="sub">2,141 open roles in Europe at 152 iGaming companies, updated every hour.</p>');
+    expect(html).toContain('<div class="grid" id="grid"><a class="card" href="/jobs/acme-x-3f2a9c1e">');
+    expect(html).toContain('Win $&amp; and $1 &lt;b&gt;');
+    expect(html.match(/<a class="card"/g)).toHaveLength(2);
+    // Nothing else in the page changes, and without jobs it is sent as it is.
+    expect(html.slice(html.indexOf('id="empty"'))).toBe(page.slice(page.indexOf('id="empty"')));
+    expect(homeHtml(page, { jobs: [], openJobs: 0, companies: 0 }, now)).toBe(page);
+    expect(() => homeHtml('<html></html>', { jobs: [card()], openJobs: 1, companies: 1 }, now)).toThrow('exactly one');
   });
 
   it('dates backfilled and old roles from their first posting, with a flag', () => {

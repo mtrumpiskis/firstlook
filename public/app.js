@@ -207,6 +207,8 @@ async function refresh() {
     renderFooter();
   } catch {
     if (id !== requestId) return;
+    // The jobs the server put in the page still stand (and link to their own pages).
+    if (!state.last && !query(0) && grid.querySelector('a.card')) return;
     grid.replaceChildren();
     $('status-line').textContent = 'Could not load jobs. Check your connection and try again.';
   }

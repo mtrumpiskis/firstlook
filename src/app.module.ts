@@ -42,11 +42,11 @@ import { clientKey, DEFAULT_LIMIT } from './throttle.js';
     ServeStaticModule.forRoot({
       rootPath: join(import.meta.dirname, '..', 'public'),
       // Server-rendered pages (src/site) are excluded so they reach their controller.
-      exclude: ['/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml', '/email/{*path}', '/llms.txt', '/.well-known/{*path}'],
-      // Only / gets index.html. The default ('*') sent it with 200 for every unknown path; those now 404 (NotFoundPageFilter).
+      exclude: ['/', '/api/{*path}', '/mcp', '/mcp/{*path}', '/health/{*path}', '/jobs/{*path}', '/igaming-jobs', '/igaming-jobs/{*path}', '/companies/{*path}', '/sitemap.xml', '/email/{*path}', '/llms.txt', '/.well-known/{*path}'],
+      // Never '*' (the default): it sends index.html with 200 for every unknown path instead of a 404 (NotFoundPageFilter).
       renderPath: '/',
-      // /about serves about.html.
-      serveStaticOptions: { extensions: ['html'] },
+      // /about serves about.html. No index: / is SiteController.home, which writes the jobs into index.html.
+      serveStaticOptions: { extensions: ['html'], index: false },
     }),
     PipelineModule,
     JobsModule,
